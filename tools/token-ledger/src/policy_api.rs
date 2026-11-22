@@ -2323,6 +2323,14 @@ pub struct HolderDto {
     pub label: Option<String>,
     /// A registered burn sink: units that exist on chain and can never move.
     pub burn_sink: bool,
+    /// What kind of holder this is, from `classify_holder` — the same call the
+    /// summary folded, so a row read here and a row read there cannot disagree
+    /// about what a party IS.
+    ///
+    /// ⚠️ Not derivable from `label` or `burn_sink`: a burn sink is one role of
+    /// six, and a venue, a lock, a staking site and an unnamed contract are all
+    /// `label: None`.
+    pub role: policy_archive::summary::Role,
     /// Units of an ADA pool's reserve this party's LP share accounts for.
     ///
     /// ⚠️ **ADDITIVE** to [`HolderDto::amount`], not a part of it: the pool's
@@ -2783,8 +2791,12 @@ pub async fn holders(
                 .or_else(|| vested_by_lock.get(h.address.as_str()).copied())
                 .unwrap_or(0)
                 .min(u64::try_from(h.amount).unwrap_or(0));
+            // WHAT, never WHO — the same classification the summary folded, so
+            // this endpoint and `/summary` cannot label one party two ways.
+            let (role, _) = crate::archive::classify_holder(&h.address, &hub.registry);
             HolderDto {
                 burn_sink: is_burn_sink(&h.address, &hub.registry),
+                role,
                 lp_amount: lp_by_key
                     .get(h.key.as_str())
                     .copied()
