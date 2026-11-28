@@ -113,6 +113,17 @@ market-ledger serve --db ledger.db --listen 127.0.0.1:8183
   authoritative un-spent set), so it never carries ghosts; `follow` seeds it
   from the open book at startup and maintains it at tip. ~86% of jpg + ~all
   wayup listings are priced (the rest are hash-only jpg with no on-chain datum).
+- **`GET /activity`** (bearer-gated): every policy that has traded lately, in
+  one payload — `?days=30,90,365` (the default; up to 6 windows, the widest
+  decides who is in the answer). Response is a postcard `ActivityPage`: per
+  policy, the last fill's slot, the fills counted per window by kind (`sold`,
+  `offer_accepted`, `collection_offer_accepted`), and the live book's size and
+  floor (`?format=json` debug). A policy with no fill in the widest window is
+  **absent**, and that absence is the answer. Counts are rows as stored, bundle
+  members included — what paging `/events` over the same slots would count, and
+  not `/count`'s convention. It is one pass over `idx_me_policy_kind_slot`:
+  call it on a timer and keep the answer, not per page view. It replaces the
+  fold a consumer otherwise builds by paging `/events` and `/listings/scan`.
 - **Pagination** (on `/events`) is keyset `(slot, rowid)`: follow `next_cursor`
   until it is absent. Treat the cursor as opaque. A concurrent new-venue backfill can
   insert rows at slots a paging client already passed — pagination is a

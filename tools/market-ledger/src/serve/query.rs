@@ -268,6 +268,126 @@ pub fn scan_listings(
     Ok(rows)
 }
 
+/// One policy's market activity, as [`fetch_activity`] reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ActivityLine {
+    pub policy_id: String,
+    /// The newest settling fill inside the widest window.
+    pub last_fill_slot: u64,
+    /// `(sold, offer_accepted, collection_offer_accepted)` per window, in the
+    /// order the cutoffs were given.
+    pub windows: Vec<(u32, u32, u32)>,
+    /// Current live listings, and the lowest priced ask among them.
+    pub listed: u32,
+    pub floor_lovelace: Option<u64>,
+}
+
+/// The three kinds that settle a trade: what "activity" counts.
+const SETTLING: [&str; 3] = ["sold", "offer_accepted", "collection_offer_accepted"];
+
+/// Every policy with a settling fill at or after the OLDEST of `cutoff_slots`,
+/// with its fills counted from each cutoff and its live listings beside them.
+/// Ordered by policy.
+///
+/// `cutoff_slots` are window starts, one per window; the oldest decides who is
+/// in the answer. A policy with nothing in that window is absent, which is the
+/// answer to "has this traded lately" — so a caller must not read absence as
+/// "unknown".
+///
+/// Rows are counted as stored, bundle members included, so the counts equal
+/// what paging `/events` for these kinds over the same slots returns. (`/count`
+/// excludes bundle members; this is deliberately the other convention, because
+/// the consumer it replaces counted pages.)
+///
+/// One pass over `idx_me_policy_kind_slot`, which covers every column read, so
+/// the cost is the index's size and not the table's. That is still the whole
+/// index: call it on a timer, not per page view.
+pub fn fetch_activity(conn: &Connection, cutoff_slots: &[u64]) -> Result<Vec<ActivityLine>> {
+    let Some(oldest) = cutoff_slots.iter().copied().min() else {
+        return Ok(Vec::new());
+    };
+    // One SUM per (window, kind), in window order then SETTLING order.
+    let mut sums = String::new();
+    let mut params: Vec<Value> = Vec::new();
+    for cutoff in cutoff_slots {
+        for kind in SETTLING {
+            sums.push_str(", SUM(kind = ? AND slot >= ?)");
+            params.push(kind.to_string().into());
+            params.push((*cutoff as i64).into());
+        }
+    }
+    let marks = vec!["?"; SETTLING.len()].join(",");
+    let sql = format!(
+        "SELECT policy_id, MAX(slot){sums}
+         FROM market_events
+         WHERE kind IN ({marks}) AND slot >= ?
+         GROUP BY policy_id
+         ORDER BY policy_id"
+    );
+    for kind in SETTLING {
+        params.push(kind.to_string().into());
+    }
+    params.push((oldest as i64).into());
+
+    let mut stmt = conn.prepare(&sql).context("preparing activity query")?;
+    let mut lines: Vec<ActivityLine> = stmt
+        .query_map(rusqlite::params_from_iter(params), |r| {
+            let mut windows = Vec::with_capacity(cutoff_slots.len());
+            for w in 0..cutoff_slots.len() {
+                let at = 2 + w * SETTLING.len();
+                windows.push((
+                    r.get::<_, i64>(at)? as u32,
+                    r.get::<_, i64>(at + 1)? as u32,
+                    r.get::<_, i64>(at + 2)? as u32,
+                ));
+            }
+            Ok(ActivityLine {
+                policy_id: r.get(0)?,
+                last_fill_slot: r.get::<_, i64>(1)? as u64,
+                windows,
+                listed: 0,
+                floor_lovelace: None,
+            })
+        })
+        .context("running activity query")?
+        .collect::<rusqlite::Result<_>>()
+        .context("reading activity rows")?;
+
+    // The book beside the fills: one grouped pass over the listings
+    // projection, merged by policy (both sides are ordered by it).
+    let mut book = conn
+        .prepare(
+            "SELECT policy_id, COUNT(*), MIN(price_lovelace)
+             FROM listings GROUP BY policy_id ORDER BY policy_id",
+        )
+        .context("preparing activity listings query")?;
+    let book = book
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)? as u32,
+                r.get::<_, Option<i64>>(2)?.map(|p| p as u64),
+            ))
+        })
+        .context("running activity listings query")?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .context("reading activity listings")?;
+    let mut book = book.into_iter().peekable();
+    for line in &mut lines {
+        while book
+            .peek()
+            .is_some_and(|(policy, ..)| *policy < line.policy_id)
+        {
+            book.next();
+        }
+        if let Some((_, listed, floor)) = book.next_if(|(policy, ..)| *policy == line.policy_id) {
+            line.listed = listed;
+            line.floor_lovelace = floor;
+        }
+    }
+    Ok(lines)
+}
+
 pub fn fetch_listings(
     conn: &Connection,
     policy: &str,
@@ -424,6 +544,95 @@ mod tests {
             ..base()
         };
         assert_eq!(all(f, &conn), ["t4/01/listed", "t5/01/sold"]);
+    }
+
+    /// The fixture, with fills of every settling kind for a third policy and
+    /// a book for two of the three.
+    fn activity_conn() -> Connection {
+        let conn = fixture_conn();
+        let fills: &[(&str, &str, &str, &str, u64)] = &[
+            ("t6", "ccc", "01", "offer_accepted", 105),
+            ("t7", "ccc", "02", "collection_offer_accepted", 125),
+            ("t8", "ccc", "03", "collection_offer_accepted", 126),
+            // Not fills: they must not make a policy active.
+            ("t9", "ddd", "01", "listed", 128),
+            ("t9", "ddd", "01", "offer_created", 129),
+        ];
+        for (tx, policy, name, kind, slot) in fills {
+            conn.execute(
+                "INSERT INTO market_events (tx_hash, policy_id, asset_name_hex, fingerprint,
+                    kind, marketplace, fee_waived, slot, block_time, source, venue)
+                 VALUES (?, ?, ?, ?, ?, 'jpg.store', 0, ?, ?, 'walk', 'jpg')",
+                rusqlite::params![
+                    tx,
+                    policy,
+                    name,
+                    format!("asset1{policy}{name}"),
+                    kind,
+                    *slot as i64,
+                    *slot as i64 * 10
+                ],
+            )
+            .unwrap();
+        }
+        let book: &[(&str, &str, Option<i64>)] = &[
+            ("aaa", "01", Some(90)),
+            ("aaa", "02", Some(40)),
+            ("aaa", "03", None),
+            ("ddd", "01", Some(5)),
+        ];
+        for (policy, name, price) in book {
+            conn.execute(
+                "INSERT INTO listings (policy_id, asset_name_hex, venue, price_lovelace,
+                    seller_stake, tx_hash, output_index, listed_slot, listed_time)
+                 VALUES (?, ?, 'jpg', ?, NULL, 'tx', 0, 1, 10)",
+                rusqlite::params![policy, name, price],
+            )
+            .unwrap();
+        }
+        conn
+    }
+
+    #[test]
+    fn activity_counts_fills_per_window_and_carries_the_book() {
+        let conn = activity_conn();
+        // Two windows: from slot 120, and from slot 100.
+        let lines = fetch_activity(&conn, &[120, 100]).unwrap();
+        let line = |policy: &str,
+                    last_fill_slot: u64,
+                    windows: [(u32, u32, u32); 2],
+                    listed: u32,
+                    floor_lovelace: Option<u64>| ActivityLine {
+            policy_id: policy.to_string(),
+            last_fill_slot,
+            windows: windows.to_vec(),
+            listed,
+            floor_lovelace,
+        };
+        assert_eq!(
+            lines,
+            [
+                // Both sold rows are at slot 100: in the wide window only. A
+                // bundle's members each count. Three listed, the cheapest
+                // priced one the floor.
+                line("aaa", 100, [(0, 0, 0), (2, 0, 0)], 3, Some(40)),
+                // One sale, in both windows; nothing listed.
+                line("bbb", 130, [(1, 0, 0), (1, 0, 0)], 0, None),
+                // An accepted offer at 105 and two filled collection offers
+                // after 120.
+                line("ccc", 126, [(0, 0, 2), (0, 1, 2)], 0, None),
+            ],
+            "ddd listed and took an offer but never traded: it is not in the answer"
+        );
+    }
+
+    #[test]
+    fn activity_leaves_out_what_did_not_trade_in_the_widest_window() {
+        let conn = activity_conn();
+        let lines = fetch_activity(&conn, &[127]).unwrap();
+        let policies: Vec<&str> = lines.iter().map(|l| l.policy_id.as_str()).collect();
+        assert_eq!(policies, ["bbb"], "only bbb sold at or after slot 127");
+        assert!(fetch_activity(&conn, &[]).unwrap().is_empty());
     }
 
     #[test]

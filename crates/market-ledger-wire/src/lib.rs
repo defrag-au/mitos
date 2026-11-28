@@ -275,6 +275,81 @@ impl ListingsPage {
     }
 }
 
+/// Fills of the three kinds that settle a trade, counted over one window.
+///
+/// Rows are counted as the ledger stores them, so a bundle sold whole is one
+/// count per asset in it — the same count a consumer gets by paging `/events`
+/// for these kinds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaleCounts {
+    /// Bought at a listing's price.
+    pub sold: u32,
+    /// An offer on one asset, accepted.
+    pub offer_accepted: u32,
+    /// A collection-wide offer, filled.
+    pub collection_offer_accepted: u32,
+}
+
+impl SaleCounts {
+    /// Every fill in the window, whatever its kind.
+    pub fn total(&self) -> u32 {
+        self.sold
+            .saturating_add(self.offer_accepted)
+            .saturating_add(self.collection_offer_accepted)
+    }
+}
+
+/// One policy's market activity: when it last traded, how much it traded in
+/// each of the page's windows, and what is listed now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActivityRow {
+    pub policy: [u8; 28],
+    /// The slot of the newest fill of any of the three kinds inside the
+    /// page's widest window. Always present: a policy with none is not in the
+    /// page.
+    pub last_fill_slot: u64,
+    /// One entry per [`ActivityPage::windows_secs`], in the same order.
+    pub windows: Vec<SaleCounts>,
+    /// Current live listings, priced or not.
+    pub listed: u32,
+    /// The lowest priced ask among them — the datum ask, as [`ListingRow`]
+    /// carries it. `None` when nothing priced is listed.
+    pub floor_lovelace: Option<u64>,
+}
+
+/// Every policy that has traded inside the widest window — one small payload
+/// answering "is this collection alive, and how alive" for the whole market.
+///
+/// A policy absent from the page had no fill of the three settling kinds in
+/// the widest window: that absence is the answer, not a gap. Same versioning +
+/// append-only contract as [`EventsPage`] (byte 0 = [`WIRE_VERSION`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActivityPage {
+    /// MUST stay the first field — encodes as byte 0 (see module docs).
+    pub version: u8,
+    /// The moment the windows end, unix seconds, and the slot that is.
+    pub as_of_time: i64,
+    pub as_of_slot: u64,
+    /// How far back each window reaches from `as_of_time`, seconds, narrowest
+    /// first. The last is the widest: it decides which policies are present.
+    pub windows_secs: Vec<u64>,
+    /// Ordered by policy bytes.
+    pub rows: Vec<ActivityRow>,
+}
+
+impl ActivityPage {
+    /// An empty page at the current wire version.
+    pub fn empty() -> Self {
+        ActivityPage {
+            version: WIRE_VERSION,
+            as_of_time: 0,
+            as_of_slot: 0,
+            windows_secs: Vec::new(),
+            rows: Vec::new(),
+        }
+    }
+}
+
 /// Decode-side errors.
 #[derive(Debug, PartialEq, Eq)]
 pub enum WireError {
@@ -325,6 +400,20 @@ pub fn encode_listings_page(page: &ListingsPage) -> Result<Vec<u8>, postcard::Er
 
 /// Decode listings wire bytes, checking the version byte first.
 pub fn decode_listings_page(bytes: &[u8]) -> Result<ListingsPage, WireError> {
+    match bytes.first() {
+        None => Err(WireError::Empty),
+        Some(&v) if v != WIRE_VERSION => Err(WireError::VersionMismatch { got: v }),
+        Some(_) => postcard::from_bytes(bytes).map_err(WireError::Decode),
+    }
+}
+
+/// Encode an activity page to the wire bytes.
+pub fn encode_activity_page(page: &ActivityPage) -> Result<Vec<u8>, postcard::Error> {
+    postcard::to_allocvec(page)
+}
+
+/// Decode activity wire bytes, checking the version byte first.
+pub fn decode_activity_page(bytes: &[u8]) -> Result<ActivityPage, WireError> {
     match bytes.first() {
         None => Err(WireError::Empty),
         Some(&v) if v != WIRE_VERSION => Err(WireError::VersionMismatch { got: v }),
@@ -557,5 +646,59 @@ mod tests {
         assert_eq!(bytes[0], WIRE_VERSION);
         assert_eq!(decode_listings_page(&bytes).unwrap(), page);
         assert_eq!(decode_listings_page(&[]), Err(WireError::Empty));
+    }
+
+    #[test]
+    fn activity_page_round_trips_and_stays_small() {
+        let row = |byte: u8, listed: u32, floor: Option<u64>| ActivityRow {
+            policy: [byte; 28],
+            last_fill_slot: 204_000_000,
+            windows: vec![
+                SaleCounts {
+                    sold: 4,
+                    offer_accepted: 1,
+                    collection_offer_accepted: 0,
+                },
+                SaleCounts {
+                    sold: 40,
+                    offer_accepted: 3,
+                    collection_offer_accepted: 12,
+                },
+            ],
+            listed,
+            floor_lovelace: floor,
+        };
+        let page = ActivityPage {
+            version: WIRE_VERSION,
+            as_of_time: 1_795_830_000,
+            as_of_slot: 204_263_709,
+            windows_secs: vec![30 * 86_400, 365 * 86_400],
+            rows: vec![row(0xd5, 212, Some(32_500_000)), row(0xe6, 0, None)],
+        };
+        let bytes = encode_activity_page(&page).unwrap();
+        assert_eq!(bytes[0], WIRE_VERSION);
+        assert_eq!(decode_activity_page(&bytes).unwrap(), page);
+        // The point of the format: a policy is its 28 bytes and a handful more.
+        assert!(
+            bytes.len() < 2 * 50 + 24,
+            "{} bytes for two rows",
+            bytes.len()
+        );
+        assert_eq!(page.rows[0].windows[1].total(), 55);
+
+        assert_eq!(decode_activity_page(&[]), Err(WireError::Empty));
+        let mut wrong = bytes.clone();
+        wrong[0] = WIRE_VERSION + 1;
+        assert_eq!(
+            decode_activity_page(&wrong),
+            Err(WireError::VersionMismatch {
+                got: WIRE_VERSION + 1
+            })
+        );
+        let empty = ActivityPage::empty();
+        assert_eq!(
+            decode_activity_page(&encode_activity_page(&empty).unwrap()).unwrap(),
+            empty
+        );
     }
 }

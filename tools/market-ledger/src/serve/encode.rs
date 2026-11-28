@@ -8,9 +8,12 @@
 use std::collections::HashMap;
 
 use anyhow::{Context, Result};
-use market_ledger_wire::{EventKind, EventRow, EventsPage, ListingRow, ListingsPage};
+use market_ledger_wire::{
+    ActivityPage, ActivityRow, EventKind, EventRow, EventsPage, ListingRow, ListingsPage,
+    SaleCounts,
+};
 
-use super::query::{Cursor, LedgerRow};
+use super::query::{ActivityLine, Cursor, LedgerRow};
 use crate::store::Listing;
 
 fn intern(table: &mut Vec<String>, index: &mut HashMap<String, u32>, value: &str) -> u32 {
@@ -95,6 +98,48 @@ pub fn build_page(rows: Vec<LedgerRow>, next: Option<Cursor>) -> Result<EventsPa
 
     page.next_cursor = next.map(|c| c.encode());
     Ok(page)
+}
+
+/// Build an `ActivityPage` from the query's lines: policies to raw bytes,
+/// counts into their windows. A policy id that is not 28-byte hex is skipped
+/// rather than failing the page — the same malformed row `/events` skips — so
+/// one bad row cannot take the whole market's snapshot down.
+pub fn build_activity_page(
+    lines: Vec<ActivityLine>,
+    as_of_time: i64,
+    as_of_slot: u64,
+    windows_secs: Vec<u64>,
+) -> ActivityPage {
+    let rows = lines
+        .into_iter()
+        .filter_map(|line| {
+            let policy: [u8; 28] = hex::decode(&line.policy_id).ok()?.try_into().ok()?;
+            Some(ActivityRow {
+                policy,
+                last_fill_slot: line.last_fill_slot,
+                windows: line
+                    .windows
+                    .iter()
+                    .map(
+                        |&(sold, offer_accepted, collection_offer_accepted)| SaleCounts {
+                            sold,
+                            offer_accepted,
+                            collection_offer_accepted,
+                        },
+                    )
+                    .collect(),
+                listed: line.listed,
+                floor_lovelace: line.floor_lovelace,
+            })
+        })
+        .collect();
+    ActivityPage {
+        version: market_ledger_wire::WIRE_VERSION,
+        as_of_time,
+        as_of_slot,
+        windows_secs,
+        rows,
+    }
 }
 
 /// Build a `ListingsPage` from the store rows: intern policy / seller / venue,
