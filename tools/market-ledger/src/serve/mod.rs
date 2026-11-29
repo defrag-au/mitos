@@ -18,6 +18,7 @@
 mod auth;
 pub(crate) mod db;
 pub(crate) mod encode;
+mod floors;
 mod handlers;
 pub(crate) mod query;
 
@@ -66,6 +67,7 @@ fn router(state: AppState, token: auth::AuthToken) -> Router {
         .route("/listings", get(handlers::listings))
         .route("/listings/scan", get(handlers::listings_scan))
         .route("/activity", get(handlers::activity))
+        .route("/floor-peaks", get(handlers::floor_peaks))
         .layer(axum::middleware::from_fn_with_state(
             token,
             auth::require_auth,

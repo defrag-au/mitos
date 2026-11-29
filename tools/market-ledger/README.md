@@ -124,6 +124,30 @@ market-ledger serve --db ledger.db --listen 127.0.0.1:8183
   not `/count`'s convention. It is one pass over `idx_me_policy_kind_slot`:
   call it on a timer and keep the answer, not per page view. It replaces the
   fold a consumer otherwise builds by paging `/events` and `/listings/scan`.
+- **`GET /floor-peaks`** (bearer-gated): how high every policy's floor stood
+  lately — `?days=14` (the default; 1 to 90). Response is a postcard
+  `FloorPeaksPage`: per policy, its floor now, the **highest that floor stood at
+  any slot in the window** (now included), and the live book's size
+  (`?format=json` debug, which also says how many of a policy's events could not
+  be priced). It answers "was this collection's floor at or over X at least once
+  in the last N days" for the whole market, whatever X is. Nothing is recorded to
+  answer it: a past floor is a function of the `listed`, `price_change`,
+  `delisted` and `sold` rows already kept, so the server replays the window's
+  events **backwards from the live book** (`serve/floors.rs`) and reads the floor
+  once a slot. A policy is in the answer when it has something listed now or its
+  book moved in the window. An event whose earlier ask cannot be read — a
+  hash-only jpg listing — is undone as "not priced", so a peak can be understated
+  for such a book and never overstated by one. It reads every listing event in
+  the window: call it on a timer and keep the answer.
+  `?price=buyer` puts every floor and peak in **what a buyer pays** — each
+  listing's ask with its own venue's fee on top (Wayup's `ask/49`, an ADA at
+  least; jpg.store's is inside the ask) — which is the number a marketplace
+  shows. The default, `ask`, is the datum ask. This is the one place the server
+  folds a fee, and it has to: a book spans two venues that charge differently,
+  so its cheapest-to-buy listing is not always its lowest ask, and a reader
+  cannot recover a past moment's from a peak in asks. The page's last field,
+  `basis`, says which it is in; a page from a server older than the field does
+  not decode, so a reader that asked for buyer prices is never handed asks.
 - **Pagination** (on `/events`) is keyset `(slot, rowid)`: follow `next_cursor`
   until it is absent. Treat the cursor as opaque. A concurrent new-venue backfill can
   insert rows at slots a paging client already passed — pagination is a

@@ -407,6 +407,88 @@ pub fn decode_listings_page(bytes: &[u8]) -> Result<ListingsPage, WireError> {
     }
 }
 
+/// Which price a floor is read in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PriceBasis {
+    /// The datum ask, as [`ListingRow`] carries it: what the seller is paid.
+    #[default]
+    Ask,
+    /// What a buyer pays, and what a marketplace shows them: the ask and the venue's fee on
+    /// top (Wayup's is a 49th of the ask, an ADA at least; jpg.store's is inside the ask).
+    Buyer,
+}
+
+/// One policy's floor over a window: where it is now, and the highest it stood.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FloorPeak {
+    pub policy: [u8; 28],
+    /// The lowest priced ask now — the datum ask, as [`ListingRow`] carries it. `None` when
+    /// nothing priced is listed.
+    pub floor_lovelace: Option<u64>,
+    /// The highest the floor stood at any slot in the window, now included. `None` when the
+    /// policy had nothing priced listed at any point in it.
+    ///
+    /// A floor is a lowest ask, so this is the highest *lowest ask*: the book's cheapest
+    /// listing at the moment it was dearest. It is never less than `floor_lovelace`.
+    pub peak_lovelace: Option<u64>,
+    /// Current live listings, priced or not.
+    pub listed: u32,
+}
+
+/// Every policy with something listed now, or whose book moved in the window, with its floor
+/// and the highest that floor stood — "was this collection's floor ever at or over X lately"
+/// for the whole market, whatever X is.
+///
+/// Nothing is recorded to answer it: a past floor is a function of the listing, price-change,
+/// delisting and sale events the ledger already keeps, so the server replays the window's
+/// events backwards from the live book. Same versioning + append-only contract as
+/// [`EventsPage`] (byte 0 = [`WIRE_VERSION`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FloorPeaksPage {
+    /// MUST stay the first field — encodes as byte 0 (see module docs).
+    pub version: u8,
+    /// The moment the window ends, unix seconds, and the slot that is.
+    pub as_of_time: i64,
+    pub as_of_slot: u64,
+    /// How far back the window reaches from `as_of_time`, seconds.
+    pub window_secs: u64,
+    /// Ordered by policy bytes.
+    pub rows: Vec<FloorPeak>,
+    /// The price every floor and peak in `rows` is in. Appended 2026-11-29: a page from a
+    /// server older than that ends before it and does not decode, which is the right answer
+    /// for a reader that asked for buyer prices and would otherwise be handed asks.
+    pub basis: PriceBasis,
+}
+
+impl FloorPeaksPage {
+    /// An empty page at the current wire version.
+    pub fn empty() -> Self {
+        FloorPeaksPage {
+            version: WIRE_VERSION,
+            as_of_time: 0,
+            as_of_slot: 0,
+            window_secs: 0,
+            rows: Vec::new(),
+            basis: PriceBasis::Ask,
+        }
+    }
+}
+
+/// Encode a floor-peaks page to the wire bytes.
+pub fn encode_floor_peaks_page(page: &FloorPeaksPage) -> Result<Vec<u8>, postcard::Error> {
+    postcard::to_allocvec(page)
+}
+
+/// Decode floor-peaks wire bytes, checking the version byte first.
+pub fn decode_floor_peaks_page(bytes: &[u8]) -> Result<FloorPeaksPage, WireError> {
+    match bytes.first() {
+        None => Err(WireError::Empty),
+        Some(&v) if v != WIRE_VERSION => Err(WireError::VersionMismatch { got: v }),
+        Some(_) => postcard::from_bytes(bytes).map_err(WireError::Decode),
+    }
+}
+
 /// Encode an activity page to the wire bytes.
 pub fn encode_activity_page(page: &ActivityPage) -> Result<Vec<u8>, postcard::Error> {
     postcard::to_allocvec(page)
@@ -646,6 +728,57 @@ mod tests {
         assert_eq!(bytes[0], WIRE_VERSION);
         assert_eq!(decode_listings_page(&bytes).unwrap(), page);
         assert_eq!(decode_listings_page(&[]), Err(WireError::Empty));
+    }
+
+    #[test]
+    fn floor_peaks_page_round_trips() {
+        let page = FloorPeaksPage {
+            version: WIRE_VERSION,
+            as_of_time: 1_795_930_000,
+            as_of_slot: 204_363_709,
+            window_secs: 14 * 86_400,
+            rows: vec![
+                FloorPeak {
+                    policy: [0xd5; 28],
+                    floor_lovelace: Some(13_000_000),
+                    peak_lovelace: Some(41_000_000),
+                    listed: 212,
+                },
+                // Nothing priced was ever listed in the window.
+                FloorPeak {
+                    policy: [0xe6; 28],
+                    floor_lovelace: None,
+                    peak_lovelace: None,
+                    listed: 1,
+                },
+            ],
+            basis: PriceBasis::Buyer,
+        };
+        let bytes = encode_floor_peaks_page(&page).unwrap();
+        assert_eq!(bytes[0], WIRE_VERSION);
+        assert_eq!(decode_floor_peaks_page(&bytes).unwrap(), page);
+
+        // The page as it was before the basis was appended: the same fields, less the last.
+        #[derive(Debug, PartialEq, Serialize, Deserialize)]
+        struct Before {
+            version: u8,
+            as_of_time: i64,
+            as_of_slot: u64,
+            window_secs: u64,
+            rows: Vec<FloorPeak>,
+        }
+        // A reader from before it still reads a page from after it, and ignores the tail.
+        let before: Before = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(before.rows, page.rows);
+        // A reader from after it refuses a page from before it, rather than guess the basis.
+        let old = postcard::to_allocvec(&before).unwrap();
+        assert!(decode_floor_peaks_page(&old).is_err());
+        assert_eq!(decode_floor_peaks_page(&[]), Err(WireError::Empty));
+        let empty = FloorPeaksPage::empty();
+        assert_eq!(
+            decode_floor_peaks_page(&encode_floor_peaks_page(&empty).unwrap()).unwrap(),
+            empty
+        );
     }
 
     #[test]
