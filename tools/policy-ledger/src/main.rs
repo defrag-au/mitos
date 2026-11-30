@@ -25,6 +25,7 @@
 mod build;
 mod classify;
 mod curated;
+mod early;
 mod floor;
 mod inspect;
 mod publish;
@@ -61,6 +62,8 @@ enum Command {
 enum PolicyCommand {
     /// The chunk holding this policy's earliest mint.
     FirstMint(floor::FirstMintArgs),
+    /// The collections that first minted inside a span of chunks, and how much of each.
+    MintedBetween(early::MintedBetweenArgs),
 }
 
 #[derive(Subcommand, Debug)]
@@ -79,5 +82,6 @@ fn main() -> Result<()> {
         Command::Catalogue(CatalogueCommand::Publish(a)) => publish::run(a),
         Command::Catalogue(CatalogueCommand::Inspect(a)) => inspect::run(a),
         Command::Policy(PolicyCommand::FirstMint(a)) => floor::first_mint(a),
+        Command::Policy(PolicyCommand::MintedBetween(a)) => early::run(a),
     }
 }

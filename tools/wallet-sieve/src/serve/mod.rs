@@ -12,11 +12,15 @@
 //!   `?before_slot` pagination) + wallet meta + any job state.
 //! - `POST /flows/{target}/refresh` — start (or join) an excavation.
 //! - `GET  /flows/{target}/events` — SSE job progress until terminal.
+//! - `POST /qualifying` — queue a batched, count-only qualifying-transaction
+//!   job for up to 50 stakes (the `sieve-activity` lane, `activity.rs`).
+//! - `GET  /qualifying/{job}` — that job's state and, once done, its counts.
 //!
 //! The intended consumer is a CF Worker holding the bearer token and doing
 //! user-level gating (wallet signature + holding check) on its own side —
 //! this service never sees end users.
 
+mod activity;
 mod auth;
 mod cache;
 mod db;
@@ -125,6 +129,15 @@ pub struct ServeArgs {
     #[arg(long, default_value_t = 50_000)]
     max_wallet_rows: u64,
 
+    /// Longest `window_days` a `POST /qualifying` request may ask for.
+    #[arg(long, default_value_t = 730)]
+    qualifying_max_window_days: u64,
+
+    /// Distinct stakes per `sieve-activity` sweep. A backlog beyond this
+    /// splits into several sweeps; never fewer than one request's 50.
+    #[arg(long, default_value_t = 500)]
+    qualifying_sweep_stakes: usize,
+
     /// Prometheus textfile for the Alloy `textfile` collector. Empty disables.
     #[arg(long, default_value = "/var/lib/alloy/textfile/wallet-sieve.prom")]
     metrics_textfile: String,
@@ -134,6 +147,8 @@ pub struct ServeArgs {
 pub struct AppState {
     pub db_path: PathBuf,
     pub registry: jobs::Registry,
+    /// The `sieve-activity` lane's jobs.
+    pub activity: activity::Registry,
     pub started: Instant,
     /// Wallets asked for since the janitor's last pass — the eviction order.
     pub seen: cache::Seen,
@@ -145,6 +160,8 @@ fn router(state: AppState, token: auth::AuthToken) -> Router {
         .route("/flows/{target}/tx/{hash}", get(handlers::flow_tx))
         .route("/flows/{target}/refresh", post(handlers::refresh))
         .route("/flows/{target}/events", get(handlers::events))
+        .route("/qualifying", post(handlers::submit_qualifying))
+        .route("/qualifying/{job}", get(handlers::qualifying_status))
         .layer(axum::middleware::from_fn_with_state(
             token,
             auth::require_auth,
@@ -184,6 +201,16 @@ pub fn run(args: ServeArgs) -> Result<()> {
             0 => u64::MAX,
             n => n,
         },
+    })?;
+    let activity = activity::Registry::start(activity::Config {
+        immutable: args.immutable.clone(),
+        tail_db: args.tail_db.clone(),
+        market_db: args.market_db.clone(),
+        threads: args.scan_threads,
+        max_window_days: args.qualifying_max_window_days,
+        sweep_stakes: args
+            .qualifying_sweep_stakes
+            .max(activity::MAX_STAKES_PER_REQUEST),
     })?;
     crate::tail::spawn(
         args.immutable.clone(),
@@ -274,6 +301,7 @@ pub fn run(args: ServeArgs) -> Result<()> {
     let state = AppState {
         db_path: args.db.clone(),
         registry,
+        activity,
         started: Instant::now(),
         seen,
     };

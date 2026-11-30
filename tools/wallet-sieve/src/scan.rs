@@ -60,17 +60,54 @@ pub struct OutHit {
     pub lovelace: u64,
     pub assets: u32,
     pub units: Vec<AssetUnit>,
-    /// The payment credential is a SCRIPT, so this output is not spendable
-    /// with the wallet's key even though its stake credential is the
-    /// wallet's.
+    /// The output's payment credential — always present for a hit, since only
+    /// Shelley addresses carry credentials to match; `None` is defensive.
     ///
-    /// This is the gap between what a stake-keyed sieve sees and what a wallet
-    /// shows. An offer, a listing or an order parks funds at a contract
-    /// address that keeps the customer's delegation — so the money still earns
-    /// the wallet its rewards and still matches the credential scan, while
-    /// being completely beyond the reach of its spending key. Netting without
-    /// this reports a 147 ₳ offer as a 1.4 ₳ fee.
-    pub script: bool,
+    /// A [`Payment::Script`] here is the gap between what a stake-keyed sieve
+    /// sees and what a wallet shows. An offer, a listing or an order parks
+    /// funds at a contract address that keeps the customer's delegation — so
+    /// the money still earns the wallet its rewards and still matches the
+    /// credential scan, while being completely beyond the reach of its
+    /// spending key. Netting without this reports a 147 ₳ offer as a 1.4 ₳
+    /// fee.
+    ///
+    /// The HASH rather than a flag, both ways round: which contract it is
+    /// decides whether a later spend is a DEX order filled or a listing
+    /// pulled, and which KEY it is tells the qualifying count which
+    /// signatures are the wallet's own.
+    pub payment: Option<Payment>,
+}
+
+impl OutHit {
+    /// The script this output sits at, when it pays a script.
+    pub fn script(&self) -> Option<[u8; 28]> {
+        self.payment.and_then(Payment::script)
+    }
+}
+
+/// A Shelley payment credential.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Payment {
+    /// A key hash — spendable by whoever holds that key.
+    Key([u8; 28]),
+    /// A script hash — spendable only on the script's terms.
+    Script([u8; 28]),
+}
+
+impl Payment {
+    pub fn script(self) -> Option<[u8; 28]> {
+        match self {
+            Payment::Script(h) => Some(h),
+            Payment::Key(_) => None,
+        }
+    }
+
+    pub fn key(self) -> Option<[u8; 28]> {
+        match self {
+            Payment::Key(h) => Some(h),
+            Payment::Script(_) => None,
+        }
+    }
 }
 
 /// One transaction that touches the target credentials.
@@ -99,6 +136,28 @@ pub struct FoundTx {
     /// paid — so without this field a delivery can only ever be inferred from
     /// its shape. The tx is already decoded here, so reading it is free.
     pub minted: Vec<MintedUnit>,
+    /// Distinct SCRIPT payment credentials among ALL of this transaction's
+    /// outputs, the wallet's and everybody else's.
+    ///
+    /// What the qualifying count asks of a tx it did not decode itself: a swap
+    /// pays a pool, an order pays an order contract, a listing pays a
+    /// marketplace. The counterparty outputs are where those scripts sit, so
+    /// restricting this to `out_hits` would miss a batcher's fill entirely.
+    pub script_outputs: Vec<[u8; 28]>,
+    /// `blake2b-224` of every vkey witness — the key hashes that SIGNED.
+    ///
+    /// The qualifying count's "did the wallet itself do this" test: a DEX
+    /// batcher's fill pays the wallet and touches the pool, but only the
+    /// batcher signs it. Read off the witness set of a tx the sieve already
+    /// matched, so it costs a hash per signature on hit txs and nothing
+    /// chain-wide.
+    ///
+    /// Byron BOOTSTRAP witnesses are deliberately not hashed: their payload
+    /// commits to a chain code alongside the key, so the key's hash is not a
+    /// credential any Shelley address names, and could never equal a wallet's
+    /// stake or payment key hash. Skipping them loses nothing a stake-keyed
+    /// target could match.
+    pub signers: Vec<[u8; 28]>,
 }
 
 /// One asset's mint-field entry. Signed: a burn is a negative quantity, and
@@ -207,14 +266,57 @@ fn h32(h: impl AsRef<[u8]>) -> [u8; 32] {
     out
 }
 
-/// Does this address pay to a SCRIPT rather than a key?
+/// The payment credential this address pays to, when Shelley.
 ///
-/// Non-Shelley (Byron) addresses are always key-controlled, so `false`.
-fn addr_pays_to_script(addr: &Address) -> bool {
-    matches!(
-        addr,
-        Address::Shelley(sh) if matches!(sh.payment(), ShelleyPaymentPart::Script(_))
-    )
+/// Byron addresses carry no Shelley credential, so `None`.
+fn addr_payment(addr: &Address) -> Option<Payment> {
+    match addr {
+        Address::Shelley(sh) => match sh.payment() {
+            ShelleyPaymentPart::Script(h) => h.as_slice().try_into().ok().map(Payment::Script),
+            ShelleyPaymentPart::Key(h) => h.as_slice().try_into().ok().map(Payment::Key),
+        },
+        _ => None,
+    }
+}
+
+/// Distinct script payment credentials across a transaction's outputs.
+fn script_outputs(outputs: &[pallas_traverse::MultiEraOutput<'_>]) -> Vec<[u8; 28]> {
+    let mut out: Vec<[u8; 28]> = Vec::new();
+    for o in outputs {
+        if let Some(h) = o
+            .address()
+            .ok()
+            .as_ref()
+            .and_then(addr_payment)
+            .and_then(Payment::script)
+            && !out.contains(&h)
+        {
+            out.push(h);
+        }
+    }
+    out
+}
+
+/// `blake2b-224` of each distinct vkey witness — the key hashes that signed.
+/// Bootstrap (Byron) witnesses are skipped; see [`FoundTx::signers`].
+fn signers(tx: &pallas_traverse::MultiEraTx<'_>) -> Vec<[u8; 28]> {
+    let mut out: Vec<[u8; 28]> = Vec::new();
+    for w in tx.vkey_witnesses() {
+        let k = key_hash(w.vkey.as_ref());
+        if !out.contains(&k) {
+            out.push(k);
+        }
+    }
+    out
+}
+
+/// `blake2b-224` of a raw ed25519 public key — the same 28-byte credential an
+/// address's key part carries.
+fn key_hash(vkey: &[u8]) -> [u8; 28] {
+    let h = pallas_crypto::hash::Hasher::<224>::hash(vkey);
+    let mut k = [0u8; 28];
+    k.copy_from_slice(h.as_ref());
+    k
 }
 
 /// The two 28-byte credential slots of an output address, when Shelley.
@@ -265,14 +367,20 @@ pub(crate) fn extract_cred_hits(
             assets: u32,
             units: Vec<AssetUnit>,
             matched: Vec<usize>,
-            script: bool,
+            payment: Option<Payment>,
         }
         let mut decoded: Vec<Decoded> = Vec::with_capacity(outputs.len());
         let mut any = false;
+        let mut scripts: Vec<[u8; 28]> = Vec::new();
         for o in outputs.iter() {
             let Ok(addr) = o.address() else { continue };
             let (p, d) = addr_creds(&addr);
-            let script = addr_pays_to_script(&addr);
+            let payment = addr_payment(&addr);
+            if let Some(h) = payment.and_then(Payment::script)
+                && !scripts.contains(&h)
+            {
+                scripts.push(h);
+            }
             let matched: Vec<usize> = targets
                 .iter()
                 .enumerate()
@@ -327,12 +435,15 @@ pub(crate) fn extract_cred_hits(
                 assets,
                 units,
                 matched,
-                script,
+                payment,
             });
         }
         if !any {
             continue;
         }
+        // Witnesses are read only for a tx that already matched, so the
+        // signer test adds a hash per signature on hits and nothing else.
+        let signed_by = signers(tx);
         let inputs: Vec<([u8; 32], u32)> = tx
             .consumes()
             .iter()
@@ -353,7 +464,7 @@ pub(crate) fn extract_cred_hits(
                         lovelace: d.lovelace,
                         assets: d.assets,
                         units: d.units.clone(),
-                        script: d.script,
+                        payment: d.payment,
                     });
                 } else {
                     other_outputs.push((d.address.clone(), d.lovelace));
@@ -372,6 +483,8 @@ pub(crate) fn extract_cred_hits(
                 total_outputs: outputs.len() as u32,
                 other_outputs,
                 minted: minted.clone(),
+                script_outputs: scripts.clone(),
+                signers: signed_by.clone(),
             });
         }
     }
@@ -422,6 +535,24 @@ fn extract_sweep_hits(
             // this shape, and calling it a plain send would hide the asset
             // ceasing to exist.
             minted: minted_units(tx),
+            script_outputs: script_outputs(&outputs),
+            signers: signers(tx),
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::key_hash;
+
+    /// pallas-crypto's documented vector for "the 28-byte digest used for
+    /// public key addresses" — the same pin wallet-trace's witness module
+    /// uses. Wrong algorithm or width would make no signature ever match.
+    #[test]
+    fn a_key_hash_is_blake2b_224() {
+        assert_eq!(
+            hex::encode(key_hash(b"My Public Key")),
+            "c123c9bc0e9e31a20a4aa23518836ec5fb54bdc85735c56b38eb79a5"
+        );
     }
 }

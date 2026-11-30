@@ -4,6 +4,7 @@ use std::convert::Infallible;
 use std::time::Duration;
 
 use axum::Json;
+use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -13,7 +14,7 @@ use tokio_stream::wrappers::ReceiverStream;
 
 use crate::report;
 use crate::serve::jobs::JobState;
-use crate::serve::{AppState, db};
+use crate::serve::{AppState, activity, db};
 use crate::target;
 
 /// A refusal, as a status and a body — the handlers' error type.
@@ -54,6 +55,8 @@ pub struct Health {
     pub uptime_secs: u64,
     pub wallets: u64,
     pub queue_depth: usize,
+    /// Qualifying jobs waiting on the `sieve-activity` lane.
+    pub activity_queue_depth: usize,
 }
 
 pub async fn health(State(state): State<AppState>) -> Json<Health> {
@@ -65,6 +68,7 @@ pub async fn health(State(state): State<AppState>) -> Json<Health> {
         uptime_secs: state.started.elapsed().as_secs(),
         wallets,
         queue_depth: state.registry.queue_depth(),
+        activity_queue_depth: state.activity.queue_depth(),
     })
 }
 
@@ -400,6 +404,35 @@ pub async fn events(
         }
     });
     Ok(Sse::new(ReceiverStream::new(rx)).keep_alive(KeepAlive::default()))
+}
+
+/// `POST /qualifying` — queue a count-only qualifying-transaction job.
+///
+/// `202` with the job id; `400` with the reason for a body that is not the
+/// contract's shape or fails validation (see `activity::validate`).
+pub async fn submit_qualifying(
+    State(state): State<AppState>,
+    body: Result<Json<activity::Request>, JsonRejection>,
+) -> Result<(StatusCode, Json<activity::Accepted>), AppError> {
+    let Json(req) =
+        body.map_err(|e| AppError::new(StatusCode::BAD_REQUEST, format!("bad body: {e}")))?;
+    let v = activity::validate(&req, state.activity.max_window_days())
+        .map_err(|e| AppError::new(StatusCode::BAD_REQUEST, e.to_string()))?;
+    let job = state.activity.submit(v)?;
+    Ok((StatusCode::ACCEPTED, Json(job.accepted())))
+}
+
+/// `GET /qualifying/{job}` — state, and counts once done. `404` for an id
+/// that never existed or finished more than an hour ago.
+pub async fn qualifying_status(
+    State(state): State<AppState>,
+    Path(job): Path<String>,
+) -> Result<Json<activity::JobStatus>, AppError> {
+    state
+        .activity
+        .status(&job)
+        .map(Json)
+        .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "unknown or expired job"))
 }
 
 fn now_unix() -> u64 {

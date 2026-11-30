@@ -39,6 +39,11 @@
 //!
 //! Each lane owns its own sqlite connection — `Connection` is not `Sync`, and
 //! WAL serialises the writers with a busy timeout absorbing the overlap.
+//!
+//! A THIRD lane, `sieve-activity`, lives in `activity.rs`: batched count-only
+//! qualifying-transaction jobs. It is not a [`Lane`] variant on purpose — it
+//! runs different work, touches no cache, and must never share a queue with
+//! the two flow-explorer lanes here.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -133,7 +138,9 @@ pub struct Config {
 
 /// How long a lane waits before sweeping, so near-simultaneous requests ride
 /// together instead of the first arrival leaving alone.
-const GATHER: std::time::Duration = std::time::Duration::from_secs(2);
+/// Shared with the `sieve-activity` lane (`activity.rs`), which coalesces the
+/// same way.
+pub(crate) const GATHER: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Which lane a job runs in.
 ///
