@@ -346,6 +346,29 @@ interface types {
         metadata-json: string,
         source-tx: string,
     }
+
+    /// Which constructor shape a CIP-68 reference-token datum had.
+    enum cip68-standard {
+        /// `Constructor 0 [metadata, version]`.
+        v1,
+        /// `Constructor 0 [metadata, version, extra]`.
+        v2,
+    }
+
+    /// One CIP-68 reference-token datum, decoded host-side. The
+    /// metadata map (the datum's first constructor field) rendered as
+    /// JSON, the version field, and which shape it was. Same JSON
+    /// conventions as the module-side decoders it replaces: bytes →
+    /// UTF-8 else `0x…` hex, maps → objects with string-coerced keys,
+    /// constructors → `{__constructor, fields}`, ints → numbers.
+    record cip68-metadata-result {
+        /// `none` when the first field decoded but could not be
+        /// rendered (a serde failure, not a shape failure — that is
+        /// an absent whole result).
+        metadata-json: option<string>,
+        version: u64,
+        standard: cip68-standard,
+    }
 }
 
 /// Snapshot chain-state queries. Proxies into `mitos-data-plane`
@@ -356,7 +379,7 @@ interface types {
 /// one redb call.
 interface chain-data {
     use types.{output-ref, typed-output, typed-datum, tx-record, asset-mint-state,
-        cip25-metadata-result, stake-cred, utxo-page};
+        cip25-metadata-result, cip68-metadata-result, stake-cred, utxo-page};
 
     /// Bulk lookup of N output refs in one host call. Caller
     /// must pass a bounded chunk — pair it with one `utxo-page`
@@ -481,6 +504,22 @@ interface chain-data {
     /// See `docs/design/FALLBACK_PROVIDER_AND_BATCH_PREFETCH.md`.
     cip25-metadata-batch: func(policy: list<u8>, asset-names: list<list<u8>>)
                         -> list<option<cip25-metadata-result>>;
+
+    /// Decode a CIP-68 reference-token datum: `Constructor 0
+    /// [metadata, version]` or `[metadata, version, extra]` → the
+    /// metadata map as JSON, the version and the shape. `none` when
+    /// the bytes are not that shape (wrong constructor, wrong arity,
+    /// or malformed CBOR).
+    ///
+    /// Host-side because the decode is the whole cost: a ~14 KB datum
+    /// measured ~6–12 M wasm fuel in the guest (Plutus CBOR → JSON
+    /// tree → string), so a page of reference tokens exhausted the
+    /// per-call budget at every size down to `MIN_PAGE` and the
+    /// cold-start pump could never finish (`collection-metadata`'s
+    /// OTK Pirates stall). Native, the same decode is a rounding
+    /// error, and the module receives only the small JSON.
+    decode-cip68-metadata: func(datum-cbor: list<u8>)
+                         -> option<cip68-metadata-result>;
 
     /// Full TX rollup — single call returns every component a
     /// module might need: inputs (with prior outputs and

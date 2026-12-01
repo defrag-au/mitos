@@ -40,7 +40,6 @@ use mitos_community_events::collection_metadata::{
     MetadataUpdated, SnapshotBegin, SnapshotChunk, SnapshotEnd,
 };
 use mitos_module_kit::{BootstrapCursor, BootstrapIo, ChunkedBootstrap, ScannedPage};
-use pallas_primitives::PlutusData;
 use serde::{Deserialize, Serialize};
 
 use crate::mitos::platform_v2::chain_data;
@@ -48,7 +47,8 @@ use crate::mitos::platform_v2::emit;
 use crate::mitos::platform_v2::logging::{self, LogLevel};
 use crate::mitos::platform_v2::state_kv;
 use crate::mitos::platform_v2::types::{
-    ConsumedEvent, OutputRef as WitOutputRef, ProducedEvent, RollbackEvent, UtxoEvent,
+    Cip68Standard as WitCip68Standard, ConsumedEvent, OutputRef as WitOutputRef, ProducedEvent,
+    RollbackEvent, UtxoEvent,
 };
 
 const LOG_TARGET: &str = "collection-metadata-module";
@@ -236,135 +236,6 @@ fn resolve_cip25(policy: &[u8], asset_name: &[u8]) -> Option<(String, String)> {
     // the large mint-tx aux never crosses the component boundary).
     let r = chain_data::cip25_metadata(policy, asset_name)?;
     Some((r.metadata_json, r.source_tx))
-}
-
-/// Decode a CIP-68 datum (PlutusData Constructor 0). Returns
-/// `(metadata_json, version, standard)` on success, `None` if
-/// the CBOR doesn't match the spec.
-///
-/// CIP-68 datum shape:
-///   - V1: `Constructor 0 [metadata_map, version]`           (2 fields)
-///   - V2: `Constructor 0 [metadata_map, version, extra]`    (3 fields)
-///
-/// `metadata_map` is `Map(bytestring -> any)` per spec; we
-/// walk it via `plutus_to_json_value` to produce a JSON shape
-/// matching `cip-25-mint`'s convention.
-fn decode_cip68_datum(datum_cbor: &[u8]) -> Option<(Option<String>, u64, MetadataStandard)> {
-    let pd: PlutusData = pallas_codec::minicbor::decode(datum_cbor).ok()?;
-    let constr = match pd {
-        PlutusData::Constr(c) => c,
-        _ => return None,
-    };
-    // Constructor 0 per spec; tag-121 is alonzo's `Constr 0`
-    // encoding, `any_constructor: Some(0)` is the unbounded form.
-    if constr.tag != 121 && constr.any_constructor != Some(0) {
-        return None;
-    }
-    let fields: Vec<PlutusData> = constr.fields.into();
-    let standard = match fields.len() {
-        2 => MetadataStandard::Cip68V1,
-        3 => MetadataStandard::Cip68V2,
-        _ => return None,
-    };
-    let metadata_json = fields.first().and_then(|f| plutus_to_json_string(f).ok());
-    let version = fields.get(1).and_then(plutus_to_u64).unwrap_or(1);
-    Some((metadata_json, version, standard))
-}
-
-fn plutus_to_u64(pd: &PlutusData) -> Option<u64> {
-    match pd {
-        PlutusData::BigInt(pallas_primitives::BigInt::Int(n)) => {
-            let raw = i128::from(*n);
-            u64::try_from(raw).ok()
-        }
-        _ => None,
-    }
-}
-
-/// Render a `PlutusData` value as a JSON string. Same
-/// conventions as `cip-25-mint`'s `plutus_to_json_string`:
-/// bytestrings → UTF-8 if valid else `0x...` hex; constructors →
-/// objects with `__constructor` + `fields`; maps → objects with
-/// string-coerced keys; ints → numbers; lists → arrays.
-fn plutus_to_json_string(pd: &PlutusData) -> Result<String, String> {
-    let value = plutus_to_json_value(pd)?;
-    serde_json::to_string(&value).map_err(|e| format!("json: {e}"))
-}
-
-fn plutus_to_json_value(pd: &PlutusData) -> Result<serde_json::Value, String> {
-    use serde_json::Value;
-    Ok(match pd {
-        PlutusData::Constr(c) => {
-            let mut obj = serde_json::Map::new();
-            let ctor = c.any_constructor.unwrap_or(0);
-            obj.insert(
-                "__constructor".to_owned(),
-                Value::Number(serde_json::Number::from(ctor)),
-            );
-            let mut fields_arr = Vec::new();
-            for f in c.fields.iter() {
-                fields_arr.push(plutus_to_json_value(f)?);
-            }
-            obj.insert("fields".to_owned(), Value::Array(fields_arr));
-            Value::Object(obj)
-        }
-        PlutusData::Map(entries) => {
-            let mut obj = serde_json::Map::new();
-            for (k, v) in entries.iter() {
-                let key = plutus_key_to_string(k);
-                obj.insert(key, plutus_to_json_value(v)?);
-            }
-            Value::Object(obj)
-        }
-        PlutusData::BigInt(i) => match i {
-            pallas_primitives::BigInt::Int(n) => {
-                let raw = i128::from(*n);
-                if let Ok(v) = i64::try_from(raw) {
-                    Value::Number(v.into())
-                } else {
-                    Value::String(raw.to_string())
-                }
-            }
-            pallas_primitives::BigInt::BigUInt(b) | pallas_primitives::BigInt::BigNInt(b) => {
-                Value::String(format!("0x{}", hex::encode(&**b)))
-            }
-        },
-        PlutusData::BoundedBytes(b) => {
-            let bytes: &[u8] = &**b;
-            match std::str::from_utf8(bytes) {
-                Ok(s) => Value::String(s.to_owned()),
-                Err(_) => Value::String(format!("0x{}", hex::encode(bytes))),
-            }
-        }
-        PlutusData::Array(arr) => {
-            let mut out = Vec::with_capacity(arr.len());
-            for item in arr.iter() {
-                out.push(plutus_to_json_value(item)?);
-            }
-            Value::Array(out)
-        }
-    })
-}
-
-fn plutus_key_to_string(pd: &PlutusData) -> String {
-    match pd {
-        PlutusData::BoundedBytes(b) => match std::str::from_utf8(b) {
-            Ok(s) => s.to_owned(),
-            Err(_) => format!("0x{}", hex::encode(&**b)),
-        },
-        PlutusData::BigInt(pallas_primitives::BigInt::Int(n)) => i128::from(*n).to_string(),
-        _ => {
-            // Non-string keys aren't spec-compliant for CIP-68
-            // metadata but shouldn't crash us. Encode whatever
-            // we got as hex so consumers can recover it.
-            let mut buf = Vec::new();
-            if pallas_codec::minicbor::encode(pd, &mut buf).is_ok() {
-                format!("0x{}", hex::encode(&buf))
-            } else {
-                "<unencodable>".to_owned()
-            }
-        }
-    }
 }
 
 // ============================================================
@@ -683,6 +554,22 @@ fn decode_page(policy: &[u8; HASH_BYTES], refs: &[WitOutputRef]) -> Vec<(Vec<u8>
             .get(&(oref.tx_hash.clone(), oref.index))
             .and_then(|&i| datums.get(i))
             .and_then(|d| d.as_ref());
+        // Decode the output's datum ONCE, and decode it in the HOST. A
+        // batch-held output — a marketplace escrow carrying many CIP-68
+        // reference tokens — shares a single (often large) datum across
+        // every token in it, so decoding per token repeated the same decode
+        // N times. That is what left `43528549…` (OTK Pirates) stuck at
+        // `AwaitingMetadata`: 201 of its 203 live outputs hold 15 reference
+        // tokens each, so a page of 203 UTxOs meant 3,045 decodes of a
+        // ~14 KB datum. The decode measured ~6–12 M wasm fuel, so even one
+        // decode per output exhausted the per-call budget at every page size
+        // down to `MIN_PAGE` and the pump never emitted. The Plutus-CBOR →
+        // JSON walk now runs in the host (`chain_data::decode_cip68_metadata`)
+        // and the module pays only for receiving the string.
+        let decoded = datum_opt
+            .and_then(resolve_datum_bytes)
+            .and_then(|bytes| chain_data::decode_cip68_metadata(&bytes));
+        let datum_hash = datum_opt.map(|d| d.hash.clone()).unwrap_or_default();
         for asset in &output.assets {
             if asset.asset.policy != policy {
                 continue;
@@ -695,19 +582,17 @@ fn decode_page(policy: &[u8; HASH_BYTES], refs: &[WitOutputRef]) -> Vec<(Vec<u8>
             // live `handle_produced` path so cold-start/rebootstrap have
             // identical coverage.
             if let Some(suffix) = cip68_ref_token_suffix(name) {
-                let Some(datum) = datum_opt else { continue };
-                let Some(datum_bytes) = resolve_datum_bytes(datum) else {
-                    continue;
-                };
-                let Some((metadata_json, version, standard)) = decode_cip68_datum(&datum_bytes)
-                else {
+                let Some(decoded) = decoded.as_ref() else {
                     continue;
                 };
                 let entry = MetadataEntry {
                     asset_name_hex: hex::encode(suffix),
-                    metadata_json,
-                    standard,
-                    version,
+                    metadata_json: decoded.metadata_json.clone(),
+                    standard: match decoded.standard {
+                        WitCip68Standard::V1 => MetadataStandard::Cip68V1,
+                        WitCip68Standard::V2 => MetadataStandard::Cip68V2,
+                    },
+                    version: decoded.version,
                     immutable: false,
                     source_tx: hex::encode(&oref.tx_hash),
                 };
@@ -715,7 +600,7 @@ fn decode_page(policy: &[u8; HASH_BYTES], refs: &[WitOutputRef]) -> Vec<(Vec<u8>
                     suffix.to_vec(),
                     StoredEntry {
                         entry,
-                        datum_hash: datum.hash.clone(),
+                        datum_hash: datum_hash.clone(),
                     },
                 ));
                 continue;
@@ -927,16 +812,17 @@ fn flush_buffer(buf: TxBuffer) {
             let asset_name_hex = hex::encode(&suffix);
             match datum_opt {
                 Some((datum_hash, datum_payload)) => {
-                    let Some((metadata_json, version, standard)) =
-                        decode_cip68_datum(&datum_payload)
-                    else {
+                    let Some(decoded) = chain_data::decode_cip68_metadata(&datum_payload) else {
                         continue;
                     };
                     let entry = MetadataEntry {
                         asset_name_hex: asset_name_hex.clone(),
-                        metadata_json,
-                        standard,
-                        version,
+                        metadata_json: decoded.metadata_json,
+                        standard: match decoded.standard {
+                            WitCip68Standard::V1 => MetadataStandard::Cip68V1,
+                            WitCip68Standard::V2 => MetadataStandard::Cip68V2,
+                        },
+                        version: decoded.version,
                         immutable: false,
                         source_tx: tx_hash_hex.clone(),
                     };

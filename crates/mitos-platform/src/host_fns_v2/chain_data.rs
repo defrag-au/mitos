@@ -12,6 +12,7 @@ use crate::bindings_v2::{
 };
 use crate::host_fns_v2::HostStateV2;
 use crate::host_fns_v2::scan_cache::ScanPage;
+use pallas_primitives::PlutusData;
 
 impl ChainDataHost for HostStateV2 {
     async fn read_utxos(
@@ -208,6 +209,28 @@ impl ChainDataHost for HostStateV2 {
                 })
             })
             .collect())
+    }
+
+    /// Decode a CIP-68 reference-token datum. Host-side because the
+    /// Plutus-CBOR → JSON walk is the entire cost of the scan (see the
+    /// WIT doc on `decode-cip68-metadata`), and the module only needs
+    /// the resulting string.
+    async fn decode_cip68_metadata(
+        &mut self,
+        datum_cbor: Vec<u8>,
+    ) -> wasmtime::Result<Option<bindings_v2::Cip68MetadataResult>> {
+        Ok(
+            decode_cip68_datum(&datum_cbor).map(|(metadata_json, version, standard)| {
+                bindings_v2::Cip68MetadataResult {
+                    metadata_json,
+                    version,
+                    standard: match standard {
+                        Cip68Standard::V1 => bindings_v2::Cip68Standard::V1,
+                        Cip68Standard::V2 => bindings_v2::Cip68Standard::V2,
+                    },
+                }
+            }),
+        )
     }
 
     async fn read_tx(
@@ -452,5 +475,191 @@ fn from_dp_output(o: mitos_data_plane::TypedOutput) -> WitTypedOutput {
         // no way to reach a datum before, which is the whole reason the
         // field exists.
         datum: o.datum.map(typed_datum_to_wit),
+    }
+}
+
+// -----------------------------------------------------------------------------
+// CIP-68 datum decode
+// -----------------------------------------------------------------------------
+//
+// Moved here from `community-modules/collection-metadata`, which paid
+// ~6–12 M wasm fuel per ~14 KB datum (Plutus CBOR → JSON tree →
+// string) and could not finish a page of escrow-held reference tokens at
+// any `MIN_PAGE`. The JSON conventions are kept byte-identical to the
+// module-side decoders (`collection-metadata`, `cip-25-mint`): bytes →
+// UTF-8 else `0x…` hex, maps → objects with string-coerced keys,
+// constructors → `{__constructor, fields}`, ints → numbers.
+
+/// Which CIP-68 constructor shape a reference-token datum had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cip68Standard {
+    /// `Constructor 0 [metadata, version]`.
+    V1,
+    /// `Constructor 0 [metadata, version, extra]`.
+    V2,
+}
+
+/// Decode `Constructor 0 [metadata, version, extra?]` into the metadata
+/// map's JSON, its version and its shape. `None` for anything else — a
+/// different constructor, an arity outside 2..=3, or CBOR that does not
+/// parse as `PlutusData`.
+fn decode_cip68_datum(datum_cbor: &[u8]) -> Option<(Option<String>, u64, Cip68Standard)> {
+    let pd: PlutusData = pallas::codec::minicbor::decode(datum_cbor).ok()?;
+    let constr = match pd {
+        PlutusData::Constr(c) => c,
+        _ => return None,
+    };
+    // Constructor 0 per spec; tag-121 is alonzo's `Constr 0`
+    // encoding, `any_constructor: Some(0)` is the unbounded form.
+    if constr.tag != 121 && constr.any_constructor != Some(0) {
+        return None;
+    }
+    let fields: Vec<PlutusData> = constr.fields.into();
+    let standard = match fields.len() {
+        2 => Cip68Standard::V1,
+        3 => Cip68Standard::V2,
+        _ => return None,
+    };
+    let metadata_json = fields.first().and_then(|f| plutus_to_json_string(f).ok());
+    let version = fields.get(1).and_then(plutus_to_u64).unwrap_or(1);
+    Some((metadata_json, version, standard))
+}
+
+fn plutus_to_u64(pd: &PlutusData) -> Option<u64> {
+    match pd {
+        PlutusData::BigInt(pallas_primitives::BigInt::Int(n)) => u64::try_from(i128::from(*n)).ok(),
+        _ => None,
+    }
+}
+
+fn plutus_to_json_string(pd: &PlutusData) -> Result<String, String> {
+    let value = plutus_to_json_value(pd)?;
+    serde_json::to_string(&value).map_err(|e| format!("json: {e}"))
+}
+
+fn plutus_to_json_value(pd: &PlutusData) -> Result<serde_json::Value, String> {
+    use serde_json::Value;
+    Ok(match pd {
+        PlutusData::Constr(c) => {
+            let mut obj = serde_json::Map::new();
+            let ctor = c.any_constructor.unwrap_or(0);
+            obj.insert(
+                "__constructor".to_owned(),
+                Value::Number(serde_json::Number::from(ctor)),
+            );
+            let mut fields_arr = Vec::new();
+            for f in c.fields.iter() {
+                fields_arr.push(plutus_to_json_value(f)?);
+            }
+            obj.insert("fields".to_owned(), Value::Array(fields_arr));
+            Value::Object(obj)
+        }
+        PlutusData::Map(entries) => {
+            let mut obj = serde_json::Map::new();
+            for (k, v) in entries.iter() {
+                let key = plutus_key_to_string(k);
+                obj.insert(key, plutus_to_json_value(v)?);
+            }
+            Value::Object(obj)
+        }
+        PlutusData::BigInt(i) => match i {
+            pallas_primitives::BigInt::Int(n) => {
+                let raw = i128::from(*n);
+                if let Ok(v) = i64::try_from(raw) {
+                    Value::Number(v.into())
+                } else {
+                    Value::String(raw.to_string())
+                }
+            }
+            pallas_primitives::BigInt::BigUInt(b) | pallas_primitives::BigInt::BigNInt(b) => {
+                Value::String(format!("0x{}", hex::encode(&**b)))
+            }
+        },
+        PlutusData::BoundedBytes(b) => {
+            let bytes: &[u8] = b;
+            match std::str::from_utf8(bytes) {
+                Ok(s) => Value::String(s.to_owned()),
+                Err(_) => Value::String(format!("0x{}", hex::encode(bytes))),
+            }
+        }
+        PlutusData::Array(arr) => {
+            let mut out = Vec::with_capacity(arr.len());
+            for item in arr.iter() {
+                out.push(plutus_to_json_value(item)?);
+            }
+            Value::Array(out)
+        }
+    })
+}
+
+fn plutus_key_to_string(pd: &PlutusData) -> String {
+    match pd {
+        PlutusData::BoundedBytes(b) => match std::str::from_utf8(b) {
+            Ok(s) => s.to_owned(),
+            Err(_) => format!("0x{}", hex::encode(&**b)),
+        },
+        PlutusData::BigInt(pallas_primitives::BigInt::Int(n)) => i128::from(*n).to_string(),
+        _ => {
+            // Non-string keys aren't spec-compliant for CIP-68
+            // metadata but shouldn't crash us. Encode whatever
+            // we got as hex so consumers can recover it.
+            let mut buf = Vec::new();
+            if pallas::codec::minicbor::encode(pd, &mut buf).is_ok() {
+                format!("0x{}", hex::encode(&buf))
+            } else {
+                "<unencodable>".to_owned()
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod cip68_tests {
+    use super::*;
+
+    /// `Constr 0 [{"name": "MyPart"}, 1]` — the CIP-68 v1 shape.
+    const V1: &str = "d87982a1446e616d65464d795061727401";
+
+    /// `Constr 0 [{"name": "MyPart"}, 1, 0]` — v2 adds the third field.
+    const V2: &str = "d87983a1446e616d65464d79506172740100";
+
+    /// `Constr 0 [1]` — a constructor, but not the CIP-68 arity.
+    const WRONG_ARITY: &str = "d8798101";
+
+    /// A bare map, not a constructor at all.
+    const NOT_A_CONSTRUCTION: &str = "a10102";
+
+    fn decode(hex_cbor: &str) -> Option<(Option<String>, u64, Cip68Standard)> {
+        decode_cip68_datum(&hex::decode(hex_cbor).expect("test vector is hex"))
+    }
+
+    #[test]
+    fn decodes_cip68_v1_metadata_and_version() {
+        let (json, version, standard) = decode(V1).expect("v1 shape decodes");
+        assert_eq!(standard, Cip68Standard::V1);
+        assert_eq!(version, 1);
+        let json = json.expect("metadata map renders");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&json).expect("valid json"),
+            serde_json::json!({ "name": "MyPart" }),
+        );
+    }
+
+    #[test]
+    fn decodes_cip68_v2_as_its_own_standard() {
+        let (_, version, standard) = decode(V2).expect("v2 shape decodes");
+        assert_eq!(standard, Cip68Standard::V2);
+        assert_eq!(version, 1);
+    }
+
+    #[test]
+    fn a_constructor_of_the_wrong_arity_is_not_cip68_metadata() {
+        assert_eq!(decode(WRONG_ARITY), None);
+        assert_eq!(decode(NOT_A_CONSTRUCTION), None);
+    }
+
+    #[test]
+    fn malformed_cbor_is_not_a_trap() {
+        assert_eq!(decode_cip68_datum(&[0xff, 0x00]), None);
     }
 }
