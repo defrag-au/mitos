@@ -69,19 +69,42 @@ pub struct BulkConfig {
     /// Max emissions per bulk POST. `1` disables bulk (each POST is
     /// one row — semantically the per-row path). Default 50.
     pub max: usize,
+    /// Max SUM of emission payload bytes per bulk POST. The row cap
+    /// alone is not a bound on the request: one `collection-metadata`
+    /// snapshot emits ~1.6 MB chunks, so 49 rows is ~78 MB and a
+    /// Durable Object's isolate exceeds its memory limit applying it
+    /// ("exceeded its memory limit and was reset"), which retries
+    /// forever. Default 4 MiB.
+    pub max_bytes: usize,
+}
+
+impl Default for BulkConfig {
+    fn default() -> Self {
+        Self {
+            max: 50,
+            max_bytes: 4 * 1024 * 1024,
+        }
+    }
 }
 
 impl BulkConfig {
-    /// Read `MITOS_BULK_BATCH_MAX` (default 50). Set to `1` to roll
-    /// out the new path without changing throughput characteristics
+    /// Read `MITOS_BULK_BATCH_MAX` (default 50) and
+    /// `MITOS_BULK_BATCH_MAX_BYTES` (default 4 MiB). Set `max` to `1` to
+    /// roll out the new path without changing throughput characteristics
     /// (per `DIALER_BULK_APPLY.md` Phase 2 step 9).
     pub fn from_env() -> Self {
+        let d = Self::default();
         let max = std::env::var("MITOS_BULK_BATCH_MAX")
             .ok()
             .and_then(|v| v.trim().parse::<usize>().ok())
             .filter(|n| *n >= 1)
-            .unwrap_or(50);
-        Self { max }
+            .unwrap_or(d.max);
+        let max_bytes = std::env::var("MITOS_BULK_BATCH_MAX_BYTES")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .filter(|n| *n >= 1)
+            .unwrap_or(d.max_bytes);
+        Self { max, max_bytes }
     }
 }
 
@@ -267,6 +290,9 @@ pub struct TickArgs {
     pub bulk_capability: Arc<AtomicU8>,
     /// Max emissions per bulk POST; `<= 1` disables bulk.
     pub bulk_max: usize,
+    /// Max SUM of emission payload bytes per bulk POST — see
+    /// [`BulkConfig::max_bytes`].
+    pub bulk_max_bytes: usize,
     /// Channel / module name carried in the `ApplyBulkRequest`
     /// (informational — the consumer routes by the URL path).
     pub channel: String,
@@ -323,6 +349,7 @@ pub async fn run_tick(args: TickArgs) -> anyhow::Result<()> {
         let undo_url = args.undo_url.clone();
         let bulk_capability = args.bulk_capability.clone();
         let bulk_max = args.bulk_max;
+        let bulk_max_bytes = args.bulk_max_bytes;
         let channel = args.channel.clone();
         let header_name = args.header_name.clone();
         let header_value = args.header_value.clone();
@@ -341,6 +368,7 @@ pub async fn run_tick(args: TickArgs) -> anyhow::Result<()> {
                 undo_url,
                 bulk_capability,
                 bulk_max,
+                bulk_max_bytes,
                 channel,
                 header_name,
                 header_value,
@@ -401,6 +429,7 @@ struct LaneArgs {
     undo_url: String,
     bulk_capability: Arc<AtomicU8>,
     bulk_max: usize,
+    bulk_max_bytes: usize,
     channel: String,
     header_name: Option<String>,
     header_value: Option<String>,
@@ -419,6 +448,7 @@ async fn drain_lane(args: LaneArgs) -> anyhow::Result<()> {
         undo_url,
         bulk_capability,
         bulk_max,
+        bulk_max_bytes,
         channel,
         header_name,
         header_value,
@@ -460,13 +490,18 @@ async fn drain_lane(args: LaneArgs) -> anyhow::Result<()> {
         .await;
     }
 
-    // Chunk the lane's rows into batches of `bulk_max`, one POST per
-    // batch. Within-key order is preserved (rows arrive key-grouped
-    // from `run_tick`), which is the only ordering that matters —
-    // cross-key/cross-partition order is unconstrained by design.
+    // Chunk the lane's rows into batches of at most `bulk_max` rows AND
+    // at most `bulk_max_bytes` of payload, one POST per batch. The byte
+    // cap is not a throughput knob: a row cap alone let a 49-row batch of
+    // 1.6 MB metadata chunks reach ~78 MB, which the companion's Durable
+    // Object cannot hold (isolate reset, retried forever). Within-key
+    // order is preserved (rows arrive key-grouped from `run_tick`), which
+    // is the only ordering that matters — cross-key/cross-partition
+    // order is unconstrained by design.
+    let payload_lens: Vec<usize> = rows.iter().map(|r| r.payload.len()).collect();
     let mut start = 0;
     while start < rows.len() {
-        let end = (start + bulk_max).min(rows.len());
+        let end = bulk_chunk_end(&payload_lens, start, bulk_max, bulk_max_bytes);
         let chunk = &rows[start..end];
         match bulk_post_chunk(
             &client,
@@ -511,6 +546,31 @@ async fn drain_lane(args: LaneArgs) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// End index (exclusive) of the next bulk chunk: at most `max_rows` rows,
+/// and never more than `max_bytes` of summed payload — whichever comes
+/// first. Always returns at least one row past `start`, so a single
+/// emission larger than the byte budget goes alone rather than stalling
+/// the lane.
+fn bulk_chunk_end(
+    payload_lens: &[usize],
+    start: usize,
+    max_rows: usize,
+    max_bytes: usize,
+) -> usize {
+    let hard_end = (start + max_rows.max(1)).min(payload_lens.len());
+    let mut end = start;
+    let mut bytes = 0usize;
+    while end < hard_end {
+        let next = payload_lens[end];
+        if end > start && bytes.saturating_add(next) > max_bytes {
+            break;
+        }
+        bytes = bytes.saturating_add(next);
+        end += 1;
+    }
+    end.max((start + 1).min(payload_lens.len()))
 }
 
 /// What a per-row drain is delivering. Derived from
@@ -838,6 +898,36 @@ mod tests {
         // 1000 random-ish keys into 16 slots should cover every
         // slot. If hashing degenerated, this would fail.
         assert_eq!(seen.len(), 16);
+    }
+
+    #[test]
+    fn bulk_chunk_end_takes_the_row_cap_when_bytes_allow() {
+        let lens = [10, 10, 10, 10, 10];
+        assert_eq!(bulk_chunk_end(&lens, 0, 3, 1_000), 3);
+    }
+
+    #[test]
+    fn bulk_chunk_end_takes_the_byte_cap_when_it_comes_first() {
+        // 1.6 MB rows with a 4 MiB budget: two fit, the third would
+        // exceed it — which is the `collection-metadata` snapshot shape
+        // that reset a Durable Object at 49 rows.
+        let one_point_six_mb = 1_600_000;
+        let lens = [one_point_six_mb; 10];
+        assert_eq!(bulk_chunk_end(&lens, 0, 50, 4 * 1024 * 1024), 2);
+    }
+
+    #[test]
+    fn bulk_chunk_end_still_emits_one_row_larger_than_the_budget() {
+        let lens = [9_000_000, 10];
+        assert_eq!(bulk_chunk_end(&lens, 0, 50, 4 * 1024 * 1024), 1);
+        assert_eq!(bulk_chunk_end(&lens, 1, 50, 4 * 1024 * 1024), 2);
+    }
+
+    #[test]
+    fn bulk_chunk_end_ends_at_the_last_row() {
+        let lens = [10, 10, 10];
+        assert_eq!(bulk_chunk_end(&lens, 2, 50, 1_000), 3);
+        assert_eq!(bulk_chunk_end(&lens, 3, 50, 1_000), 3);
     }
 
     #[test]

@@ -120,6 +120,7 @@ step_rsync() {
         --exclude='target/' \
         --exclude='.git/' \
         --exclude='node_modules/' \
+        --exclude='.tmp/' \
         '$MITOS_SRC_LOCAL/' \
         '$MITOS_HOST:$MITOS_SRC_REMOTE/'"
 }

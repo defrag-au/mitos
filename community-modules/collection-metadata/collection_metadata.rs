@@ -47,8 +47,8 @@ use crate::mitos::platform_v2::emit;
 use crate::mitos::platform_v2::logging::{self, LogLevel};
 use crate::mitos::platform_v2::state_kv;
 use crate::mitos::platform_v2::types::{
-    Cip68Standard as WitCip68Standard, ConsumedEvent, OutputRef as WitOutputRef, ProducedEvent,
-    RollbackEvent, UtxoEvent,
+    Cip68MetadataResult as WitCip68Metadata, Cip68Standard as WitCip68Standard, ConsumedEvent,
+    OutputRef as WitOutputRef, ProducedEvent, RollbackEvent, UtxoEvent,
 };
 
 const LOG_TARGET: &str = "collection-metadata-module";
@@ -495,6 +495,29 @@ fn event_policy(event: &MetadataEvent) -> &str {
 /// Decode one page of UTxOs into `(suffix, StoredEntry)` pairs for
 /// every CIP-68 ref token of `policy`. Used by the re-entrant
 /// `rebootstrap` driver's `scan_page` (cold-start + recapture).
+/// The metadata map for ONE reference token out of a decoded datum.
+///
+/// A datum carrying a CIP-25 label-721 document — what a marketplace
+/// escrow writes over a batch of reference tokens — holds every token's
+/// own metadata, keyed by asset name. Taking the document as a whole
+/// would put the same ~10 KB blob on all fifteen tokens in the output:
+/// wrong metadata for fourteen of them, and a snapshot fifteen times
+/// larger than it needs to be.
+fn token_metadata_json(
+    decoded: &WitCip68Metadata,
+    suffix: &[u8],
+    full_name: &[u8],
+) -> Option<String> {
+    if decoded.assets.is_empty() {
+        return decoded.metadata_json.clone();
+    }
+    decoded
+        .assets
+        .iter()
+        .find(|(name, _)| name.as_slice() == suffix || name.as_slice() == full_name)
+        .map(|(_, json)| json.clone())
+}
+
 fn decode_page(policy: &[u8; HASH_BYTES], refs: &[WitOutputRef]) -> Vec<(Vec<u8>, StoredEntry)> {
     if refs.is_empty() {
         return Vec::new();
@@ -587,7 +610,7 @@ fn decode_page(policy: &[u8; HASH_BYTES], refs: &[WitOutputRef]) -> Vec<(Vec<u8>
                 };
                 let entry = MetadataEntry {
                     asset_name_hex: hex::encode(suffix),
-                    metadata_json: decoded.metadata_json.clone(),
+                    metadata_json: token_metadata_json(decoded, suffix, name),
                     standard: match decoded.standard {
                         WitCip68Standard::V1 => MetadataStandard::Cip68V1,
                         WitCip68Standard::V2 => MetadataStandard::Cip68V2,
@@ -815,9 +838,11 @@ fn flush_buffer(buf: TxBuffer) {
                     let Some(decoded) = chain_data::decode_cip68_metadata(&datum_payload) else {
                         continue;
                     };
+                    let mut full_name = CIP68_REF_TOKEN_PREFIX.to_vec();
+                    full_name.extend_from_slice(&suffix);
                     let entry = MetadataEntry {
                         asset_name_hex: asset_name_hex.clone(),
-                        metadata_json: decoded.metadata_json,
+                        metadata_json: token_metadata_json(&decoded, &suffix, &full_name),
                         standard: match decoded.standard {
                             WitCip68Standard::V1 => MetadataStandard::Cip68V1,
                             WitCip68Standard::V2 => MetadataStandard::Cip68V2,

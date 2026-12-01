@@ -220,15 +220,14 @@ impl ChainDataHost for HostStateV2 {
         datum_cbor: Vec<u8>,
     ) -> wasmtime::Result<Option<bindings_v2::Cip68MetadataResult>> {
         Ok(
-            decode_cip68_datum(&datum_cbor).map(|(metadata_json, version, standard)| {
-                bindings_v2::Cip68MetadataResult {
-                    metadata_json,
-                    version,
-                    standard: match standard {
-                        Cip68Standard::V1 => bindings_v2::Cip68Standard::V1,
-                        Cip68Standard::V2 => bindings_v2::Cip68Standard::V2,
-                    },
-                }
+            decode_cip68_datum(&datum_cbor).map(|d| bindings_v2::Cip68MetadataResult {
+                metadata_json: d.metadata_json,
+                assets: d.assets,
+                version: d.version,
+                standard: match d.standard {
+                    Cip68Standard::V1 => bindings_v2::Cip68Standard::V1,
+                    Cip68Standard::V2 => bindings_v2::Cip68Standard::V2,
+                },
             }),
         )
     }
@@ -499,11 +498,25 @@ enum Cip68Standard {
     V2,
 }
 
-/// Decode `Constructor 0 [metadata, version, extra?]` into the metadata
-/// map's JSON, its version and its shape. `None` for anything else — a
-/// different constructor, an arity outside 2..=3, or CBOR that does not
-/// parse as `PlutusData`.
-fn decode_cip68_datum(datum_cbor: &[u8]) -> Option<(Option<String>, u64, Cip68Standard)> {
+/// A decoded CIP-68 reference-token datum.
+struct DecodedCip68 {
+    /// The datum's first field as JSON, when that field is the asset's
+    /// own metadata map.
+    metadata_json: Option<String>,
+    /// Set instead of `metadata_json` when the first field is a CIP-25
+    /// label-721 document — the shape a marketplace escrow writes over
+    /// a batch of reference tokens. One entry per named asset, keyed by
+    /// the name exactly as the document carries it. See
+    /// [`label_721_assets`].
+    assets: Vec<(Vec<u8>, String)>,
+    version: u64,
+    standard: Cip68Standard,
+}
+
+/// Decode `Constructor 0 [metadata, version, extra?]`. `None` for
+/// anything else — a different constructor, an arity outside 2..=3, or
+/// CBOR that does not parse as `PlutusData`.
+fn decode_cip68_datum(datum_cbor: &[u8]) -> Option<DecodedCip68> {
     let pd: PlutusData = pallas::codec::minicbor::decode(datum_cbor).ok()?;
     let constr = match pd {
         PlutusData::Constr(c) => c,
@@ -520,9 +533,71 @@ fn decode_cip68_datum(datum_cbor: &[u8]) -> Option<(Option<String>, u64, Cip68St
         3 => Cip68Standard::V2,
         _ => return None,
     };
-    let metadata_json = fields.first().and_then(|f| plutus_to_json_string(f).ok());
+    // A batch-held output (a marketplace escrow carrying many reference
+    // tokens) shares ONE datum across every token in it, and that datum
+    // is a label-721 document for the whole batch — not any single
+    // token's metadata. Rendering it whole put the same ~10 KB blob on
+    // all fifteen tokens, which made one collection's snapshot ~93 MB
+    // over the wire. Extract each named asset's own map instead.
+    let assets = fields.first().map(label_721_assets).unwrap_or_default();
+    let metadata_json = match fields.first() {
+        Some(f) if assets.is_empty() => plutus_to_json_string(f).ok(),
+        _ => None,
+    };
     let version = fields.get(1).and_then(plutus_to_u64).unwrap_or(1);
-    Some((metadata_json, version, standard))
+    Some(DecodedCip68 {
+        metadata_json,
+        assets,
+        version,
+        standard,
+    })
+}
+
+/// Read `{ "721": { <policy>: { <asset name>: <metadata> } } }` into one
+/// `(asset name, metadata JSON)` per named asset. Empty for any other
+/// shape, which is the ordinary case: a reference token's own datum is
+/// the metadata map itself, not a wrapper around it.
+///
+/// Deliberately strict about the wrapper (a bytes key that IS `721`, a
+/// map of maps under it) so a genuine metadata map that happens to
+/// carry a `721` attribute is not mistaken for a batch document.
+fn label_721_assets(field: &PlutusData) -> Vec<(Vec<u8>, String)> {
+    let PlutusData::Map(top) = field else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (key, by_policy) in top.iter() {
+        if !is_721_key(key) {
+            continue;
+        }
+        let PlutusData::Map(by_policy) = by_policy else {
+            continue;
+        };
+        for (_, by_name) in by_policy.iter() {
+            let PlutusData::Map(by_name) = by_name else {
+                continue;
+            };
+            for (name, metadata) in by_name.iter() {
+                let PlutusData::BoundedBytes(name) = name else {
+                    continue;
+                };
+                if let Ok(json) = plutus_to_json_string(metadata) {
+                    out.push((name.to_vec(), json));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn is_721_key(pd: &PlutusData) -> bool {
+    match pd {
+        PlutusData::BoundedBytes(b) => {
+            let bytes: &[u8] = b;
+            bytes == &b"721"[..]
+        }
+        _ => false,
+    }
 }
 
 fn plutus_to_u64(pd: &PlutusData) -> Option<u64> {
@@ -629,37 +704,105 @@ mod cip68_tests {
     /// A bare map, not a constructor at all.
     const NOT_A_CONSTRUCTION: &str = "a10102";
 
-    fn decode(hex_cbor: &str) -> Option<(Option<String>, u64, Cip68Standard)> {
+    /// `Constr 0 [{"721": {<28-byte policy>: {"Name01": {"name": "MyPart"},
+    /// "Name02": {"name": "Other"}}}}, 1]` — a marketplace escrow batch,
+    /// which is what 201 of OTK Pirates' 203 live outputs carry.
+    const BATCH_721: &str = concat!(
+        "d87982a143373231a1581c",
+        "43434343434343434343434343434343434343434343434343434343",
+        "a2",
+        "464e616d653031a1446e616d65464d7950617274",
+        "464e616d653032a1446e616d65454f74686572",
+        "01",
+    );
+
+    /// `Constr 0 [{"721": 1}, 1]` — the key, but not the document shape.
+    const SEVEN_TWENTY_ONE_NOT_A_DOCUMENT: &str = "d87982a1433732310101";
+
+    /// `Constr 0 [{"722": {<policy>: {"Name01": …}}}, 1]` — a different label.
+    const OTHER_LABEL: &str = concat!(
+        "d87982a143373232a1581c",
+        "43434343434343434343434343434343434343434343434343434343",
+        "a1464e616d653031a1446e616d65464d7950617274",
+        "01",
+    );
+
+    fn decode(hex_cbor: &str) -> Option<DecodedCip68> {
         decode_cip68_datum(&hex::decode(hex_cbor).expect("test vector is hex"))
+    }
+
+    fn json_of(s: &str) -> serde_json::Value {
+        serde_json::from_str(s).expect("valid json")
     }
 
     #[test]
     fn decodes_cip68_v1_metadata_and_version() {
-        let (json, version, standard) = decode(V1).expect("v1 shape decodes");
-        assert_eq!(standard, Cip68Standard::V1);
-        assert_eq!(version, 1);
-        let json = json.expect("metadata map renders");
+        let d = decode(V1).expect("v1 shape decodes");
+        assert_eq!(d.standard, Cip68Standard::V1);
+        assert_eq!(d.version, 1);
+        assert!(d.assets.is_empty(), "a single-token datum is not a batch");
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&json).expect("valid json"),
+            json_of(d.metadata_json.as_deref().expect("metadata map renders")),
             serde_json::json!({ "name": "MyPart" }),
         );
     }
 
     #[test]
     fn decodes_cip68_v2_as_its_own_standard() {
-        let (_, version, standard) = decode(V2).expect("v2 shape decodes");
-        assert_eq!(standard, Cip68Standard::V2);
-        assert_eq!(version, 1);
+        let d = decode(V2).expect("v2 shape decodes");
+        assert_eq!(d.standard, Cip68Standard::V2);
+        assert_eq!(d.version, 1);
+    }
+
+    #[test]
+    fn a_batch_label_721_document_is_split_per_asset() {
+        let d = decode(BATCH_721).expect("batch shape decodes");
+        assert_eq!(
+            d.metadata_json, None,
+            "the whole batch document is never one token's metadata",
+        );
+        assert_eq!(d.assets.len(), 2);
+        assert_eq!(d.assets[0].0, b"Name01");
+        assert_eq!(
+            json_of(&d.assets[0].1),
+            serde_json::json!({ "name": "MyPart" })
+        );
+        assert_eq!(d.assets[1].0, b"Name02");
+        assert_eq!(
+            json_of(&d.assets[1].1),
+            serde_json::json!({ "name": "Other" })
+        );
+        // The shape is still the datum's, not the document's: consumers key
+        // CIP-68 entries by `000de140` + suffix, so this must not change.
+        assert_eq!(d.standard, Cip68Standard::V1);
+        assert_eq!(d.version, 1);
+    }
+
+    #[test]
+    fn a_721_attribute_that_is_not_a_document_is_left_whole() {
+        let d = decode(SEVEN_TWENTY_ONE_NOT_A_DOCUMENT).expect("shape decodes");
+        assert!(d.assets.is_empty());
+        assert_eq!(
+            json_of(d.metadata_json.as_deref().expect("metadata map renders")),
+            serde_json::json!({ "721": 1 }),
+        );
+    }
+
+    #[test]
+    fn a_different_label_is_not_a_721_document() {
+        let d = decode(OTHER_LABEL).expect("shape decodes");
+        assert!(d.assets.is_empty());
+        assert!(d.metadata_json.is_some());
     }
 
     #[test]
     fn a_constructor_of_the_wrong_arity_is_not_cip68_metadata() {
-        assert_eq!(decode(WRONG_ARITY), None);
-        assert_eq!(decode(NOT_A_CONSTRUCTION), None);
+        assert!(decode(WRONG_ARITY).is_none());
+        assert!(decode(NOT_A_CONSTRUCTION).is_none());
     }
 
     #[test]
     fn malformed_cbor_is_not_a_trap() {
-        assert_eq!(decode_cip68_datum(&[0xff, 0x00]), None);
+        assert!(decode_cip68_datum(&[0xff, 0x00]).is_none());
     }
 }

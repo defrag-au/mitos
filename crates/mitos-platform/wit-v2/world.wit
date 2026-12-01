@@ -362,10 +362,21 @@ interface types {
     /// UTF-8 else `0x…` hex, maps → objects with string-coerced keys,
     /// constructors → `{__constructor, fields}`, ints → numbers.
     record cip68-metadata-result {
-        /// `none` when the first field decoded but could not be
-        /// rendered (a serde failure, not a shape failure — that is
-        /// an absent whole result).
+        /// The first constructor field as JSON, when that field is the
+        /// asset's own metadata map. `none` when it is a batch document
+        /// (then `assets` carries the per-asset maps instead) or when it
+        /// decoded but could not be rendered.
         metadata-json: option<string>,
+        /// Set instead of `metadata-json` when the first field is a
+        /// CIP-25 label-721 document — the shape a marketplace escrow
+        /// writes over a batch of reference tokens. One entry per named
+        /// asset, keyed by the name exactly as the document carries it
+        /// (bare, or CIP-67-prefixed). The caller takes the entry whose
+        /// name matches its token: the document as a whole is never any
+        /// single token's metadata, and treating it as such both put
+        /// wrong metadata on every token in the output and multiplied a
+        /// collection's snapshot size by the batch width.
+        assets: list<tuple<list<u8>, string>>,
         version: u64,
         standard: cip68-standard,
     }
