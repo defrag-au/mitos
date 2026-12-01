@@ -18,6 +18,7 @@
 mod auth;
 pub(crate) mod db;
 pub(crate) mod encode;
+mod floors;
 mod handlers;
 pub(crate) mod query;
 
@@ -65,6 +66,8 @@ fn router(state: AppState, token: auth::AuthToken) -> Router {
         .route("/count", get(handlers::count))
         .route("/listings", get(handlers::listings))
         .route("/listings/scan", get(handlers::listings_scan))
+        .route("/activity", get(handlers::activity))
+        .route("/floor-peaks", get(handlers::floor_peaks))
         .layer(axum::middleware::from_fn_with_state(
             token,
             auth::require_auth,
@@ -314,6 +317,57 @@ mod tests {
         assert_eq!(
             client
                 .get(format!("{base}/listings"))
+                .bearer_auth(TOKEN)
+                .send()
+                .unwrap()
+                .status(),
+            400
+        );
+
+        // /activity — gated, a binary ActivityPage with the default windows.
+        // The fixture's fills are at slots 100..300, years before any window
+        // that ends now, so no policy is active: the page is well-formed and
+        // empty (the counting itself is `query`'s tests').
+        assert_eq!(
+            client
+                .get(format!("{base}/activity"))
+                .send()
+                .unwrap()
+                .status(),
+            401
+        );
+        let resp = client
+            .get(format!("{base}/activity"))
+            .bearer_auth(TOKEN)
+            .send()
+            .unwrap();
+        assert_eq!(resp.status(), 200);
+        assert_eq!(
+            resp.headers()[reqwest::header::CONTENT_TYPE],
+            "application/octet-stream"
+        );
+        let page = market_ledger_wire::decode_activity_page(&resp.bytes().unwrap()).unwrap();
+        assert_eq!(page.windows_secs, [30 * 86_400, 90 * 86_400, 365 * 86_400]);
+        assert!(page.rows.is_empty());
+        assert!(page.as_of_slot > 200_000_000, "now is long after Shelley");
+        // Asked-for windows come back sorted, and the JSON twin agrees.
+        let json: serde_json::Value = client
+            .get(format!("{base}/activity?days=365,30&format=json"))
+            .bearer_auth(TOKEN)
+            .send()
+            .unwrap()
+            .json()
+            .unwrap();
+        let windows: Vec<u64> = json["windows_secs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(serde_json::Value::as_u64)
+            .collect();
+        assert_eq!(windows, [30 * 86_400, 365 * 86_400]);
+        assert_eq!(
+            client
+                .get(format!("{base}/activity?days=0"))
                 .bearer_auth(TOKEN)
                 .send()
                 .unwrap()

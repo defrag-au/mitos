@@ -26,6 +26,7 @@ mod classify;
 mod excavate;
 mod market;
 mod progress;
+mod qualify;
 mod report;
 mod resolve;
 mod scan;

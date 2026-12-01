@@ -31,6 +31,9 @@ mitos-chain-walk = { path = "../mitos-chain-walk" }
 
 pallas-traverse = { workspace = true }
 pallas-addresses = { workspace = true }
+# blake2b-224 of vkey witnesses — the qualifying count's "signed by the
+# wallet" test. Already in the tree via pallas-traverse.
+pallas-crypto = { workspace = true }
 # The chain-tail spool follower (N2N chainsync + blockfetch to a relay).
 pallas-network = { workspace = true }
 
@@ -50,6 +53,11 @@ tx-index = { path = "../../crates/tx-index" }
 # kinds the ledger never writes and missing the two it does for accepted
 # offers.
 market-ledger-wire = { path = "../../crates/market-ledger-wire" }
+
+# The DEX venue table (`venue::SITES`) — the qualifying count's allow-list
+# starts from it, so a venue added there is counted here without a second
+# hand-written list. Pure pallas decode, nothing new in the tree.
+mitos-dex-decode = { path = "../../crates/mitos-dex-decode" }
 
 # Still used directly by the tail spool's per-block gating.
 memchr = "2"

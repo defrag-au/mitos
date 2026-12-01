@@ -222,6 +222,81 @@ fn try_lookup(db: &Path, hashes: &[String]) -> anyhow::Result<HashMap<String, Ma
     Ok(out)
 }
 
+/// One market-ledger row as the QUALIFYING count needs it: what kind of event,
+/// who was on each side, and which asset.
+///
+/// Separate from [`MarketEvent`] because that shape is a display summary —
+/// legs grouped and priced for a card — and drops the two columns a count has
+/// to read: which stake bought and which sold. A settlement is a purchase for
+/// one party and a sale for the other, and only these say which.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarketFact {
+    /// `None` for a kind string the ledger vocabulary does not know — a newer
+    /// ledger than this binary. Still a marketplace event, so still counted.
+    pub kind: Option<market_ledger_wire::EventKind>,
+    /// Bech32 stake of the buying side, when the ledger could derive one.
+    pub buyer_stake: Option<String>,
+    pub seller_stake: Option<String>,
+    pub policy: String,
+    pub name_hex: String,
+}
+
+/// Every market-ledger row for `hashes` (hex), grouped by tx hash.
+///
+/// Same contract as [`lookup`]: `None` is an outage (no file, locked, schema
+/// moved), `Some` is an answer in which a missing hash is a real "never heard
+/// of it". The count CANNOT treat an outage as zero — it would under-report
+/// every marketplace wallet without saying so — so the caller fails the job.
+pub fn lookup_facts(db: &Path, hashes: &[String]) -> Option<HashMap<String, Vec<MarketFact>>> {
+    if hashes.is_empty() {
+        return Some(HashMap::new());
+    }
+    if !db.exists() {
+        return None;
+    }
+    match try_lookup_facts(db, hashes) {
+        Ok(found) => Some(found),
+        Err(e) => {
+            tracing::warn!("market facts unavailable: {e:#}");
+            None
+        }
+    }
+}
+
+fn try_lookup_facts(
+    db: &Path,
+    hashes: &[String],
+) -> anyhow::Result<HashMap<String, Vec<MarketFact>>> {
+    let conn = Connection::open_with_flags(
+        db,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+    )?;
+    let mut out: HashMap<String, Vec<MarketFact>> = HashMap::new();
+    for batch in hashes.chunks(400) {
+        let placeholders = std::iter::repeat_n("?", batch.len())
+            .collect::<Vec<_>>()
+            .join(",");
+        let sql = format!(
+            "SELECT tx_hash, kind, buyer_stake, seller_stake, policy_id, asset_name_hex
+             FROM market_events WHERE tx_hash IN ({placeholders})"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let mut rows = stmt.query(rusqlite::params_from_iter(batch.iter()))?;
+        while let Some(r) = rows.next()? {
+            let tx: String = r.get(0)?;
+            let kind: String = r.get(1)?;
+            out.entry(tx).or_default().push(MarketFact {
+                kind: market_ledger_wire::EventKind::from_db_str(&kind),
+                buyer_stake: r.get(2)?,
+                seller_stake: r.get(3)?,
+                policy: r.get(4)?,
+                name_hex: r.get(5)?,
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// One leg under construction.
 #[derive(Default)]
 struct LegAccum {
@@ -470,6 +545,46 @@ mod tests {
         );
         assert_eq!(ev.kind, "sold");
         assert_eq!(ev.legs.len(), 2, "the listing is still reported");
+    }
+
+    /// The qualifying count's read: every row, with both stakes and the kind
+    /// parsed — and an outage still `None`, never an empty answer.
+    #[test]
+    fn facts_carry_both_sides_of_a_trade() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.tmp");
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let path = dir.join("wallet-sieve-market-facts.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = Connection::open(&path).expect("open");
+            conn.execute_batch(
+                "CREATE TABLE market_events (
+                     tx_hash TEXT, kind TEXT, buyer_stake TEXT, seller_stake TEXT,
+                     policy_id TEXT, asset_name_hex TEXT);
+                 INSERT INTO market_events VALUES
+                     ('tx9', 'sold', 'stake1buyer', 'stake1seller', 'pol', '01'),
+                     ('tx9', 'listed', NULL, 'stake1seller', 'pol', '02'),
+                     ('tx9', 'some_future_kind', NULL, NULL, 'pol', '03');",
+            )
+            .expect("schema");
+        }
+        let found = lookup_facts(&path, &["tx9".into(), "nope".into()]);
+        let _ = std::fs::remove_file(&path);
+        let found = found.expect("readable");
+        assert!(!found.contains_key("nope"));
+        let rows = &found["tx9"];
+        assert_eq!(rows.len(), 3);
+        let sold = rows
+            .iter()
+            .find(|r| r.kind == Some(market_ledger_wire::EventKind::Sold))
+            .expect("sold row");
+        assert_eq!(sold.buyer_stake.as_deref(), Some("stake1buyer"));
+        assert_eq!(sold.seller_stake.as_deref(), Some("stake1seller"));
+        assert!(
+            rows.iter().any(|r| r.kind.is_none()),
+            "an unknown kind is kept, not dropped"
+        );
+        assert!(lookup_facts(Path::new("/nonexistent/market.db"), &["tx9".into()]).is_none());
     }
 
     #[test]

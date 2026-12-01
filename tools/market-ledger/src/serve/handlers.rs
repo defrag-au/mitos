@@ -4,7 +4,7 @@ use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use market_ledger_wire::EventKind;
+use market_ledger_wire::{EventKind, PriceBasis};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -174,6 +174,194 @@ pub async fn count(
     .map_err(|e| ApiError::Internal(e.into()))??;
 
     Ok(Json(CountJson { count }).into_response())
+}
+
+/// Query for `GET /activity`.
+#[derive(Debug, Deserialize)]
+pub struct ActivityParams {
+    /// Window lengths in days, comma-separated: `days=30,365`. The widest
+    /// decides which policies are in the answer.
+    days: Option<String>,
+    format: Option<String>,
+}
+
+/// The windows `/activity` answers when none are asked for: a month, a
+/// quarter, a year.
+const ACTIVITY_DAYS: [u64; 3] = [30, 90, 365];
+/// The most windows one request may ask for, and the widest any may be: each
+/// window is three sums over the index, and nothing reads further back than
+/// the chain's own history.
+const ACTIVITY_MAX_WINDOWS: usize = 6;
+const ACTIVITY_MAX_DAYS: u64 = 3_650;
+
+/// Mainnet since Shelley: one slot a second, slot `4_492_800` at unix
+/// `1_596_059_091`. The ledger is a mainnet walk, and every window it is
+/// asked for starts long after Shelley did.
+const SHELLEY_UNIX: i64 = 1_596_059_091;
+const SHELLEY_SLOT: u64 = 4_492_800;
+
+/// The slot at `unix`, clamped to Shelley's first.
+fn slot_at(unix: i64) -> u64 {
+    SHELLEY_SLOT + unix.saturating_sub(SHELLEY_UNIX).max(0) as u64
+}
+
+fn parse_activity_days(days: Option<&str>) -> Result<Vec<u64>, ApiError> {
+    let Some(days) = days else {
+        return Ok(ACTIVITY_DAYS.to_vec());
+    };
+    let mut out = Vec::new();
+    for part in days.split(',') {
+        let n: u64 = part
+            .trim()
+            .parse()
+            .map_err(|_| ApiError::BadRequest(format!("days: not a number: {part}")))?;
+        if n == 0 || n > ACTIVITY_MAX_DAYS {
+            return Err(ApiError::BadRequest(format!(
+                "days: each window is 1 to {ACTIVITY_MAX_DAYS} days"
+            )));
+        }
+        out.push(n);
+    }
+    if out.is_empty() || out.len() > ACTIVITY_MAX_WINDOWS {
+        return Err(ApiError::BadRequest(format!(
+            "days: 1 to {ACTIVITY_MAX_WINDOWS} windows"
+        )));
+    }
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
+}
+
+/// `?format=json` debug body for `/activity`.
+#[derive(Serialize)]
+struct ActivityJson {
+    as_of_time: i64,
+    as_of_slot: u64,
+    windows_secs: Vec<u64>,
+    rows: Vec<query::ActivityLine>,
+}
+
+/// `GET /activity` — every policy that has traded inside the widest window,
+/// with its fills counted per window and its live book beside them.
+///
+/// The whole market's "is this collection alive" in one small payload, where
+/// the alternative is paging every fill in the window through `/events` and
+/// every listing through `/listings/scan` to fold the same few numbers. It is
+/// one pass over the index, so a consumer calls it on a timer and keeps the
+/// answer; it is not a per-page-view query.
+pub async fn activity(
+    State(state): State<AppState>,
+    Query(params): Query<ActivityParams>,
+) -> Result<Response, ApiError> {
+    let days = parse_activity_days(params.days.as_deref())?;
+    let as_of_time = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let as_of_slot = slot_at(as_of_time);
+    let windows_secs: Vec<u64> = days.iter().map(|d| d * 86_400).collect();
+    let cutoffs: Vec<u64> = windows_secs
+        .iter()
+        .map(|secs| slot_at(as_of_time.saturating_sub(*secs as i64)))
+        .collect();
+
+    let db = state.db.clone();
+    let lines = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+        let conn = db.open_ro()?;
+        query::fetch_activity(&conn, &cutoffs)
+    })
+    .await
+    .map_err(|e| ApiError::Internal(e.into()))??;
+
+    if params.format.as_deref() == Some("json") {
+        return Ok(Json(ActivityJson {
+            as_of_time,
+            as_of_slot,
+            windows_secs,
+            rows: lines,
+        })
+        .into_response());
+    }
+
+    let page = encode::build_activity_page(lines, as_of_time, as_of_slot, windows_secs);
+    let bytes = market_ledger_wire::encode_activity_page(&page)
+        .map_err(|e| ApiError::Internal(anyhow::anyhow!("wire encode failed: {e}")))?;
+    Ok(([(header::CONTENT_TYPE, "application/octet-stream")], bytes).into_response())
+}
+
+/// Query for `GET /floor-peaks`.
+#[derive(Debug, Deserialize)]
+pub struct FloorPeaksParams {
+    /// How far back the window reaches, days. Default [`FLOOR_PEAK_DAYS`].
+    days: Option<u64>,
+    /// `ask` (the default) or `buyer`: which price the floors are in.
+    #[serde(default)]
+    price: PriceBasis,
+    format: Option<String>,
+}
+
+/// The window `/floor-peaks` answers when none is asked for, and the widest it will replay.
+const FLOOR_PEAK_DAYS: u64 = 14;
+const FLOOR_PEAK_MAX_DAYS: u64 = 90;
+
+/// `?format=json` debug body for `/floor-peaks`.
+#[derive(Serialize)]
+struct FloorPeaksJson {
+    as_of_time: i64,
+    as_of_slot: u64,
+    window_secs: u64,
+    price: PriceBasis,
+    rows: Vec<query::FloorPeakLine>,
+}
+
+/// `GET /floor-peaks` — every policy's floor now and the highest it stood in the last `days`.
+///
+/// "Was this collection's floor at or over X at least once lately", for the whole market and
+/// whatever X is: the page carries the peak, and the threshold is the consumer's. Replayed from
+/// the events on each call (see [`super::floors`]); a consumer calls it on a timer and keeps
+/// the answer.
+pub async fn floor_peaks(
+    State(state): State<AppState>,
+    Query(params): Query<FloorPeaksParams>,
+) -> Result<Response, ApiError> {
+    let days = params.days.unwrap_or(FLOOR_PEAK_DAYS);
+    if days == 0 || days > FLOOR_PEAK_MAX_DAYS {
+        return Err(ApiError::BadRequest(format!(
+            "days: 1 to {FLOOR_PEAK_MAX_DAYS}"
+        )));
+    }
+    let as_of_time = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let as_of_slot = slot_at(as_of_time);
+    let window_secs = days * 86_400;
+    let from_slot = slot_at(as_of_time.saturating_sub(window_secs as i64));
+
+    let basis = params.price;
+    let db = state.db.clone();
+    let lines = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+        let conn = db.open_ro()?;
+        query::fetch_floor_peaks(&conn, from_slot, basis)
+    })
+    .await
+    .map_err(|e| ApiError::Internal(e.into()))??;
+
+    if params.format.as_deref() == Some("json") {
+        return Ok(Json(FloorPeaksJson {
+            as_of_time,
+            as_of_slot,
+            window_secs,
+            price: basis,
+            rows: lines,
+        })
+        .into_response());
+    }
+
+    let page = encode::build_floor_peaks_page(lines, as_of_time, as_of_slot, window_secs, basis);
+    let bytes = market_ledger_wire::encode_floor_peaks_page(&page)
+        .map_err(|e| ApiError::Internal(anyhow::anyhow!("wire encode failed: {e}")))?;
+    Ok(([(header::CONTENT_TYPE, "application/octet-stream")], bytes).into_response())
 }
 
 #[derive(Debug, Deserialize)]

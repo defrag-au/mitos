@@ -223,14 +223,14 @@ pallas-crypto = "1.4.0"
 pallas-network = "1.4.0"
 
 # shared-crates
-cardano-assets = { git = "https://github.com/defrag-au/shared-crates", rev = "aa9fe4ab6813576345e9036a9aff2bc3793518e3", features = ["cip14", "cip25"] }
-pipeline-types = { git = "https://github.com/defrag-au/shared-crates", rev = "aa9fe4ab6813576345e9036a9aff2bc3793518e3" }
-chain-ledger = { git = "https://github.com/defrag-au/shared-crates", rev = "aa9fe4ab6813576345e9036a9aff2bc3793518e3" }
+cardano-assets = { git = "https://github.com/defrag-au/shared-crates", rev = "f481c13a3fdd156d11f1aee15724747cf1643193", features = ["cip14", "cip25"] }
+pipeline-types = { git = "https://github.com/defrag-au/shared-crates", rev = "f481c13a3fdd156d11f1aee15724747cf1643193" }
+chain-ledger = { git = "https://github.com/defrag-au/shared-crates", rev = "f481c13a3fdd156d11f1aee15724747cf1643193" }
 # The chain-neutral event vocabulary. `be4544a2` predates the crate, so this resolves
 # through the `[patch]` block at the bottom while the branch that carries it is local —
 # bump this `rev` and re-comment that block together, never one without the other.
-chain-events = { git = "https://github.com/defrag-au/shared-crates", rev = "aa9fe4ab6813576345e9036a9aff2bc3793518e3" }
-asset-metadata-index = { git = "https://github.com/defrag-au/shared-crates", rev = "aa9fe4ab6813576345e9036a9aff2bc3793518e3" }
+chain-events = { git = "https://github.com/defrag-au/shared-crates", rev = "f481c13a3fdd156d11f1aee15724747cf1643193" }
+asset-metadata-index = { git = "https://github.com/defrag-au/shared-crates", rev = "f481c13a3fdd156d11f1aee15724747cf1643193" }
 
 # The registry's SCHEMA, from its own repository. The DATA is hosted — the
 # behaviour and stake-service tables are fetched, or embedded at build time, from

@@ -165,9 +165,20 @@ fn load_one(module_dir: &Path, name: &str, storage: &ModuleStorage) -> anyhow::R
         )],
     )?;
 
-    // Idempotent: skip if storage already has this exact sha.
+    // Idempotent: skip if storage already holds this exact artifact —
+    // the wasm AND the ABI its bindings were generated from.
+    //
+    // The sha alone is not enough. A WIT edit that leaves a module's wasm
+    // byte-identical (adding a field to a record only one module
+    // references) still changes the revision its manifest must carry, so
+    // the freshly-built manifest differs while the wasm does not. Skipping
+    // on the sha kept the OLD manifest in storage, and the host validates
+    // the STORED manifest when it instantiates — so a clean
+    // `already_active` at boot became `wit revision mismatch` for every
+    // instance that started afterwards.
     if let Ok(Some(existing)) = storage.read_manifest(name)
         && existing.module.sha256 == manifest.module.sha256
+        && existing.abi == manifest.abi
     {
         info!(
             module = %name,
@@ -291,6 +302,33 @@ mod tests {
         assert!(summary2.activated.is_empty());
         assert_eq!(summary2.already_active, vec!["jpg-co".to_owned()]);
         assert!(summary2.refused.is_empty());
+    }
+
+    #[test]
+    fn reactivates_when_the_wasm_matches_but_the_wit_revision_does_not() {
+        // The skew that left 19 modules refused at startup: the source
+        // artifact is current, storage holds the same wasm, and only the
+        // recorded WIT revision differs. Storage's manifest is what the
+        // host validates at instantiate, so the skip must compare it.
+        let tmp = tempfile::tempdir().unwrap();
+        let community_dir = tmp.path().join("community-modules");
+        std::fs::create_dir_all(&community_dir).unwrap();
+        let wasm = b"fake wasm bytes";
+        write_module(&community_dir, "jpg-co", "jpg_co", wasm);
+
+        let storage = ModuleStorage::new(tmp.path().join("modules"));
+        let mut stale = sample_manifest("jpg-co", wasm);
+        stale.abi.wit_sha = Some("0".repeat(64));
+        storage.activate(&stale, wasm).unwrap();
+
+        let summary = auto_load(&community_dir, &storage);
+        assert_eq!(
+            summary.activated,
+            vec!["jpg-co".to_owned()],
+            "a stale ABI must re-activate rather than skip",
+        );
+        assert!(summary.already_active.is_empty());
+        assert!(summary.refused.is_empty());
     }
 
     #[test]

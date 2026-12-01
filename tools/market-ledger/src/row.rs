@@ -85,7 +85,7 @@ const JPG_MARKETPLACE: &str = "jpg.store";
 const WAYUP_MARKETPLACE: &str = "wayup";
 
 /// Wayup buyer fee: `price/49`, minimum 1 ADA — enforced in-script.
-fn wayup_fee(price: u64) -> u64 {
+pub(crate) fn wayup_fee(price: u64) -> u64 {
     (price / 49).max(1_000_000)
 }
 

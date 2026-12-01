@@ -1254,6 +1254,7 @@ fn plan_module_tick(
                 undo_url: dial.undo_url.clone(),
                 bulk_capability: dial.bulk_capability.clone(),
                 bulk_max: bulk_config.max,
+                bulk_max_bytes: bulk_config.max_bytes,
                 channel: module_id.to_string(),
                 header_name: dial.header_name.clone(),
                 header_value: dial.header_value.clone(),
@@ -1852,7 +1853,7 @@ mod tests {
                 &mut RowCache::default(),
                 &f.client,
                 LaneConfig::default(),
-                pool::BulkConfig { max: 50 },
+                pool::BulkConfig::default(),
             );
 
             assert_eq!(ids_of(&plan.leftover), vec![vec![1, 2]]);
@@ -1932,7 +1933,7 @@ mod tests {
                     rows,
                     &f.client,
                     LaneConfig::default(),
-                    pool::BulkConfig { max: 50 },
+                    pool::BulkConfig::default(),
                 )
             };
 
@@ -1998,7 +1999,7 @@ mod tests {
                 &mut RowCache::default(),
                 &f.client,
                 LaneConfig::default(),
-                pool::BulkConfig { max: 50 },
+                pool::BulkConfig::default(),
             );
 
             assert!(plan.leftover.is_empty());
@@ -2026,7 +2027,7 @@ mod tests {
                 &mut RowCache::default(),
                 &f.client,
                 LaneConfig::default(),
-                pool::BulkConfig { max: 50 },
+                pool::BulkConfig::default(),
             );
 
             assert!(plan.leftover.is_empty());
@@ -2056,7 +2057,7 @@ mod tests {
                 &mut RowCache::default(),
                 &f.client,
                 LaneConfig::default(),
-                pool::BulkConfig { max: 50 },
+                pool::BulkConfig::default(),
             );
             assert!(plan.leftover.is_empty() && plan.serving.is_empty());
         }
@@ -2083,7 +2084,7 @@ mod tests {
                 &mut RowCache::default(),
                 &f.client,
                 LaneConfig::default(),
-                pool::BulkConfig { max: 50 },
+                pool::BulkConfig::default(),
             );
 
             assert_eq!(plan.leftover.len(), 1, "one companion, one work item");

@@ -169,18 +169,21 @@ pub fn build_with(seed_owned: OwnedSet, found: &[FoundTx]) -> Timeline {
         let locked: u64 = tx
             .out_hits
             .iter()
-            .filter(|h| h.script)
+            .filter(|h| h.script().is_some())
             .map(|h| h.lovelace)
             .sum();
         for h in &tx.out_hits {
             for u in &h.units {
                 let key = (u.policy.clone(), u.name_hex.clone());
                 *moves.entry(key.clone()).or_default() += u.quantity as i64;
-                if h.script {
+                if h.script().is_some() {
                     *script_moves.entry(key).or_default() += u.quantity as i64;
                 }
             }
-            owned.insert((tx.hash, h.index), (h.lovelace, h.units.clone(), h.script));
+            owned.insert(
+                (tx.hash, h.index),
+                (h.lovelace, h.units.clone(), h.script().is_some()),
+            );
         }
         // The tx's mint field, by unit, so a movement can be marked with what
         // the chain actually did rather than with what its shape suggests.
