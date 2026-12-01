@@ -757,15 +757,24 @@ impl ModuleStorage {
         let sha = Sha256Hex::parse(&computed)?;
         let wasm = self.artifact_path(&sha);
         let manifest_path = self.artifact_manifest_path(&sha);
-        if wasm.exists() && manifest_path.exists() {
-            return Ok(sha);
-        }
+        let manifest_toml = manifest.to_toml()?;
         std::fs::create_dir_all(self.cas_wasm_dir())?;
         if !wasm.exists() {
             write_atomic(&wasm, wasm_bytes)?;
         }
-        if !manifest_path.exists() {
-            write_atomic(&manifest_path, manifest.to_toml()?.as_bytes())?;
+        // The manifest is the ABI/build record for these bytes, not part of
+        // their identity, so it is refreshed whenever it differs. Skipping
+        // the write when the wasm sha was already present is what left 19
+        // modules refused with `wit revision mismatch` after a WIT edit that
+        // changed a record only one module referenced: their wasm was
+        // byte-identical, so the CAS kept the sidecar naming the previous
+        // revision, and the host validates THIS manifest when it
+        // instantiates.
+        let current = std::fs::read_to_string(&manifest_path)
+            .ok()
+            .is_some_and(|t| t == manifest_toml);
+        if !current {
+            write_atomic(&manifest_path, manifest_toml.as_bytes())?;
         }
         Ok(sha)
     }
@@ -2213,6 +2222,29 @@ mod tests {
         assert_eq!(first, second);
         assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), mtime);
         assert_eq!(std::fs::read(&path).unwrap(), wasm);
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn put_artifact_refreshes_a_manifest_whose_abi_changed() {
+        // Same wasm bytes, different WIT revision: the sidecar is the record
+        // the host validates at instantiate, so it must follow.
+        let dir = tempdir("cas-manifest-refresh");
+        let storage = ModuleStorage::new(&dir);
+        let wasm = b"same bytes, new abi record";
+        let first = sample_manifest(wasm);
+        let sha = storage.put_artifact(&first, wasm).unwrap();
+
+        let mut second = sample_manifest(wasm);
+        second.abi.wit_sha = Some("1".repeat(64));
+        assert_eq!(storage.put_artifact(&second, wasm).unwrap(), sha);
+
+        let read = storage
+            .read_artifact_manifest(&sha)
+            .unwrap()
+            .expect("manifest present");
+        assert_eq!(read.abi, second.abi);
 
         std::fs::remove_dir_all(&dir).ok();
     }
