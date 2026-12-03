@@ -172,14 +172,18 @@ license = "Apache-2.0"
 [workspace.dependencies]
 # Dolos as embedded data plane. Pinned to a tag for reproducibility;
 # bump deliberately and audit the diff (see docs/design/ROADMAP.md).
-# v1.2.0 brings the van Rossem fork / protocol-v11 support (#990) — fixes the
-# `roll/dreps.rs` sync panic that crash-looped older builds once preprod crossed
-# the governance fork. NOTE: it also versions the WAL on-disk schema and
-# force-resets on incompatibility (#984) — expect a dolos RESYNC on first run.
-dolos = { git = "https://github.com/txpipe/dolos", tag = "v1.2.0" }
-dolos-core = { git = "https://github.com/txpipe/dolos", tag = "v1.2.0" }
-dolos-cardano = { git = "https://github.com/txpipe/dolos", tag = "v1.2.0" }
-dolos-minibf = { git = "https://github.com/txpipe/dolos", tag = "v1.2.0" }
+# v1.6.4 carries the lts/v1 backport (#1705) of the phase-2-invalid withdrawal
+# panic that stopped mainnet at block 14275802 (upstream #1706). That panic
+# crash-looped the v1.2.0 build. Dolos versions its WAL on-disk schema between
+# releases (#984), so a jump from v1.2.0 can force a RESYNC — check the startup
+# WAL message on first run.
+# No default features: mitos drives the data plane directly and carries its own
+# `mithril-client` (pinned to 0.12.2 in `mithril-snapshot`/`mithos-core`). Dolos's
+# `mithril` feature would pull a second, incompatible `mithril-client 0.14.x`.
+dolos = { git = "https://github.com/txpipe/dolos", tag = "v1.6.4", default-features = false }
+dolos-core = { git = "https://github.com/txpipe/dolos", tag = "v1.6.4" }
+dolos-cardano = { git = "https://github.com/txpipe/dolos", tag = "v1.6.4" }
+dolos-minibf = { git = "https://github.com/txpipe/dolos", tag = "v1.6.4" }
 # CARE: the transitive `utxorpc-spec` is pinned to 0.19.0 in Cargo.lock. dolos
 # v1.2.0's gRPC `v1beta/watch` builds against 0.19.0, but 0.19.2 made
 # `asset_name`/`policy_id` `Option<Bytes>` (a breaking change within the 0.19 line)
@@ -352,7 +356,8 @@ strip = "symbols"
 # invisible to it, and `POST /api/tx/submit` rejects valid transactions with
 # `ScriptWitnessMissing`. Babbage ran to epoch 506; jpg.store's collection-offer
 # script reference is epoch 366 and Wayup's epoch 475, so every cancel we submit
-# hits it. Fixed on our fork, upstream PR to follow.
+# hits it. Fixed on our fork, now rebased onto pallas 1.5.1 (`6f833b8`) for
+# dolos v1.6.4; the fix is still absent from crates.io pallas 1.5.1.
 #
 # ⚠️ The WHOLE family is patched to one rev deliberately. Patching
 # `pallas-validate` alone would pull its siblings out of the fork as path deps,
@@ -363,15 +368,15 @@ strip = "symbols"
 # resolve it the same way we do. It stays ACTIVE — do not comment it out.
 # Remove the block once the fix is released upstream.
 [patch.crates-io]
-pallas = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-addresses = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-codec = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-configs = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-crypto = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-hardano = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-network = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-primitives = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-traverse = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-txbuilder = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-utxorpc = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
-pallas-validate = { git = "https://github.com/defrag-au/pallas", rev = "0b8f97991f9d8c28ae60a7720872b8189d1cd265" }
+pallas = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-addresses = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-codec = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-configs = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-crypto = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-hardano = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-network = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-primitives = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-traverse = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-txbuilder = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-utxorpc = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }
+pallas-validate = { git = "https://github.com/defrag-au/pallas", rev = "6f833b8d39cadd0a8ef6de0ad21aadc58306786a" }

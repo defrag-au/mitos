@@ -165,15 +165,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2114736faba96bcd79595c700d03183f61357b9fbce14852515e59f3bee4ed4a"
 
 [[package]]
-name = "approx"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cab112f0a86d568ea0e627cc1d6be74a1e9cd55214684db5561995f6dad897c6"
-dependencies = [
- "num-traits",
-]
-
-[[package]]
 name = "arbitrary"
 version = "1.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -293,38 +284,11 @@ dependencies = [
 
 [[package]]
 name = "axum"
-version = "0.7.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "edca88bc138befd0323b20752846e6587272d3b03b0343c8ea28a6f819e6e71f"
-dependencies = [
- "async-trait",
- "axum-core 0.4.5",
- "bytes",
- "futures-util",
- "http",
- "http-body",
- "http-body-util",
- "itoa",
- "matchit 0.7.3",
- "memchr",
- "mime",
- "percent-encoding",
- "pin-project-lite",
- "rustversion",
- "serde",
- "sync_wrapper",
- "tower 0.5.2",
- "tower-layer",
- "tower-service",
-]
-
-[[package]]
-name = "axum"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "021e862c184ae977658b36c4500f7feac3221ca5da43e3f25bd04ab6c79a29b5"
 dependencies = [
- "axum-core 0.5.2",
+ "axum-core",
  "axum-macros",
  "base64 0.22.1",
  "bytes",
@@ -355,26 +319,6 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
-]
-
-[[package]]
-name = "axum-core"
-version = "0.4.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09f2bd6146b97ae3359fa0cc6d6b376d9539582c7b4220f041a33ec24c226199"
-dependencies = [
- "async-trait",
- "bytes",
- "futures-util",
- "http",
- "http-body",
- "http-body-util",
- "mime",
- "pin-project-lite",
- "rustversion",
- "sync_wrapper",
- "tower-layer",
- "tower-service",
 ]
 
 [[package]]
@@ -423,7 +367,7 @@ dependencies = [
  "addr2line 0.24.2",
  "cfg-if",
  "libc",
- "miniz_oxide",
+ "miniz_oxide 0.8.8",
  "object 0.36.7",
  "rustc-demangle",
  "windows-targets",
@@ -568,9 +512,9 @@ dependencies = [
 
 [[package]]
 name = "blockfrost-openapi"
-version = "0.1.88"
+version = "0.1.90"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c8e57d94ea05f950ea73ff557aecaa2c11ef6efd3bcca98e64efd35415bd687d"
+checksum = "9d0b9855f3d7df80f7fa76403dcc5d1d6b3f6904f349662cd89e71065470a9e2"
 dependencies = [
  "serde",
  "serde_json",
@@ -670,8 +614,8 @@ dependencies = [
  "blake2 0.10.6",
  "hex",
  "indexmap 2.14.0",
- "pallas-codec 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-primitives 1.5.1",
  "serde",
  "serde_json",
  "serde_plain",
@@ -744,9 +688,9 @@ dependencies = [
 name = "chain-decode"
 version = "0.0.1"
 dependencies = [
- "pallas-codec 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
 ]
 
 [[package]]
@@ -785,7 +729,7 @@ dependencies = [
  "anyhow",
  "memchr",
  "mitos-chain-walk",
- "pallas-traverse 1.4.0",
+ "pallas-traverse 1.5.1",
 ]
 
 [[package]]
@@ -945,17 +889,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "comfy-table"
-version = "7.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a65ebfec4fb190b6f90e944a817d60499ee0744e582530e2c9900a22e591d9a"
-dependencies = [
- "crossterm 0.28.1",
- "unicode-segmentation",
- "unicode-width 0.2.0",
-]
-
-[[package]]
 name = "compact_str"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1060,15 +993,6 @@ dependencies = [
  "getrandom 0.2.15",
  "once_cell",
  "tiny-keccak",
-]
-
-[[package]]
-name = "convert_case"
-version = "0.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "633458d4ef8c78b72454de2d54fd6ab2e60f9e02be22f3c6104cdc8a4e0fceb9"
-dependencies = [
- "unicode-segmentation",
 ]
 
 [[package]]
@@ -1393,24 +1317,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "crossterm"
-version = "0.29.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d8b9f2e4c67f833b660cdb0a3523065869fb35570177239812ed4c905aeff87b"
-dependencies = [
- "bitflags",
- "crossterm_winapi",
- "derive_more",
- "document-features",
- "mio",
- "parking_lot",
- "rustix 1.1.4",
- "signal-hook",
- "signal-hook-mio",
- "winapi",
-]
-
-[[package]]
 name = "crossterm_winapi"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1672,28 +1578,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "derive_more"
-version = "2.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d751e9e49156b02b44f9c1815bcb94b984cdcc4396ecc32521c739452808b134"
-dependencies = [
- "derive_more-impl",
-]
-
-[[package]]
-name = "derive_more-impl"
-version = "2.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "799a97264921d8623a957f6c3b9011f3b5492f557bbb7a5a19b7fa6d06ba8dcb"
-dependencies = [
- "convert_case",
- "proc-macro2",
- "quote",
- "rustc_version",
- "syn 2.0.117",
-]
-
-[[package]]
 name = "diff-collection-ownership"
 version = "0.0.1"
 dependencies = [
@@ -1801,52 +1685,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fea41bba32d969b513997752735605054bc0dfa92b4c56bf1189f2e174be7a10"
 
 [[package]]
-name = "document-features"
-version = "0.2.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61"
-dependencies = [
- "litrs",
-]
-
-[[package]]
 name = "dolos"
-version = "1.2.0"
-source = "git+https://github.com/txpipe/dolos?tag=v1.2.0#a92d1b3382931532682aa5c35ed0cca85383e5d4"
+version = "1.6.4"
+source = "git+https://github.com/txpipe/dolos?tag=v1.6.4#7e31b160b927437e294103b9800e2c54a9dbe2b1"
 dependencies = [
  "async-stream",
  "async-trait",
- "axum 0.8.4",
  "base64 0.22.1",
  "bech32 0.11.1",
  "bincode",
  "bytes",
  "chrono",
  "clap",
- "comfy-table",
  "config 0.15.19",
  "dolos-cardano",
  "dolos-core",
  "dolos-fjall",
- "dolos-minibf",
- "dolos-minikupo",
  "dolos-redb3",
- "dolos-trp",
  "flate2",
  "futures-core",
  "futures-util",
  "gasket",
  "hex",
  "http",
- "http-body-util",
  "hyper",
  "indicatif",
- "inquire",
  "itertools 0.14.0",
  "lazy_static",
  "log",
  "miette",
- "mithril-client",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
@@ -1856,6 +1723,7 @@ dependencies = [
  "rayon",
  "redb-extras",
  "reqwest 0.12.22",
+ "rustls",
  "serde",
  "serde_json",
  "tar",
@@ -1863,12 +1731,8 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tokio-util",
- "toml 0.8.20",
- "tonic 0.12.3",
- "tonic-reflection",
- "tonic-web",
  "tower 0.4.13",
- "tower-http 0.6.11",
+ "tower-http",
  "tracing",
  "tracing-log",
  "tracing-opentelemetry",
@@ -1880,8 +1744,8 @@ dependencies = [
 
 [[package]]
 name = "dolos-cardano"
-version = "1.2.0"
-source = "git+https://github.com/txpipe/dolos?tag=v1.2.0#a92d1b3382931532682aa5c35ed0cca85383e5d4"
+version = "1.6.4"
+source = "git+https://github.com/txpipe/dolos?tag=v1.6.4#7e31b160b927437e294103b9800e2c54a9dbe2b1"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -1905,8 +1769,8 @@ dependencies = [
 
 [[package]]
 name = "dolos-core"
-version = "1.2.0"
-source = "git+https://github.com/txpipe/dolos?tag=v1.2.0#a92d1b3382931532682aa5c35ed0cca85383e5d4"
+version = "1.6.4"
+source = "git+https://github.com/txpipe/dolos?tag=v1.6.4#7e31b160b927437e294103b9800e2c54a9dbe2b1"
 dependencies = [
  "futures-core",
  "futures-util",
@@ -1928,8 +1792,8 @@ dependencies = [
 
 [[package]]
 name = "dolos-fjall"
-version = "1.2.0"
-source = "git+https://github.com/txpipe/dolos?tag=v1.2.0#a92d1b3382931532682aa5c35ed0cca85383e5d4"
+version = "1.6.4"
+source = "git+https://github.com/txpipe/dolos?tag=v1.6.4#7e31b160b927437e294103b9800e2c54a9dbe2b1"
 dependencies = [
  "bincode",
  "dolos-core",
@@ -1942,10 +1806,10 @@ dependencies = [
 
 [[package]]
 name = "dolos-minibf"
-version = "1.2.0"
-source = "git+https://github.com/txpipe/dolos?tag=v1.2.0#a92d1b3382931532682aa5c35ed0cca85383e5d4"
+version = "1.6.4"
+source = "git+https://github.com/txpipe/dolos?tag=v1.6.4#7e31b160b927437e294103b9800e2c54a9dbe2b1"
 dependencies = [
- "axum 0.8.4",
+ "axum",
  "base58",
  "bech32 0.11.1",
  "blockfrost-openapi",
@@ -1969,33 +1833,14 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tower 0.4.13",
- "tower-http 0.6.11",
- "tracing",
-]
-
-[[package]]
-name = "dolos-minikupo"
-version = "1.2.0"
-source = "git+https://github.com/txpipe/dolos?tag=v1.2.0#a92d1b3382931532682aa5c35ed0cca85383e5d4"
-dependencies = [
- "axum 0.8.4",
- "base58",
- "bech32 0.11.1",
- "dolos-cardano",
- "dolos-core",
- "hex",
- "pallas",
- "serde",
- "serde_json",
- "tokio",
- "tower-http 0.6.11",
+ "tower-http",
  "tracing",
 ]
 
 [[package]]
 name = "dolos-redb3"
-version = "1.2.0"
-source = "git+https://github.com/txpipe/dolos?tag=v1.2.0#a92d1b3382931532682aa5c35ed0cca85383e5d4"
+version = "1.6.4"
+source = "git+https://github.com/txpipe/dolos?tag=v1.6.4#7e31b160b927437e294103b9800e2c54a9dbe2b1"
 dependencies = [
  "bincode",
  "dolos-core",
@@ -2012,36 +1857,9 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tokio-util",
- "tower-http 0.6.11",
+ "tower-http",
  "tracing",
  "xxhash-rust",
-]
-
-[[package]]
-name = "dolos-trp"
-version = "1.2.0"
-source = "git+https://github.com/txpipe/dolos?tag=v1.2.0#a92d1b3382931532682aa5c35ed0cca85383e5d4"
-dependencies = [
- "base64 0.22.1",
- "bincode",
- "dolos-cardano",
- "dolos-core",
- "hex",
- "itertools 0.14.0",
- "jsonrpsee",
- "opentelemetry",
- "opentelemetry_sdk",
- "pallas",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tower 0.4.13",
- "tower-http 0.6.11",
- "tracing",
- "tx3-cardano",
- "tx3-resolver",
 ]
 
 [[package]]
@@ -2075,9 +1893,9 @@ dependencies = [
 
 [[package]]
 name = "ed25519-dalek"
-version = "2.1.1"
+version = "2.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a3daa8e81a3963a60642bcc1f90a670680bd4a77535faa384e9d1c79d620871"
+checksum = "70e796c081cee67dc755e1a36a0a172b897fab85fc3f6bc48307991f64e4eca9"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
@@ -2178,7 +1996,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "976dd42dc7e85965fe702eb8164f21f450704bdde31faefd6471dba214cb594e"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2188,7 +2006,7 @@ dependencies = [
  "anyhow",
  "chain-events",
  "clap",
- "crossterm 0.28.1",
+ "crossterm",
  "hex",
  "ratatui",
  "serde_json",
@@ -2290,12 +2108,13 @@ dependencies = [
 
 [[package]]
 name = "flate2"
-version = "1.1.1"
+version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ced92e76e966ca2fd84c8f7aa01a4aea65b0eb6648d72f7c8f3e2764a67fece"
+checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
  "crc32fast",
- "miniz_oxide",
+ "miniz_oxide 0.9.1",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -2341,10 +2160,10 @@ dependencies = [
  "mitos-marketplace-decode",
  "mitos-meter",
  "mitos-registry",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "tx-index",
 ]
 
@@ -2377,7 +2196,7 @@ checksum = "94e7099f6313ecacbe1256e8ff9d617b75d1bcb16a6fddef94866d225a01a14a"
 dependencies = [
  "io-lifetimes 2.0.4",
  "rustix 1.1.4",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2388,9 +2207,9 @@ checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "futures"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65bc07b1a8bc7c85c5f2e110c476c7389b4554ba72af57d8445ea63a576b0876"
+checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
 dependencies = [
  "futures-channel",
  "futures-core",
@@ -2403,9 +2222,9 @@ dependencies = [
 
 [[package]]
 name = "futures-channel"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2dff15bf788c671c1934e366d07e30c1814a8ef514e1af724a602e8a2fbe1b10"
+checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
  "futures-sink",
@@ -2413,15 +2232,15 @@ dependencies = [
 
 [[package]]
 name = "futures-core"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05f29059c0c2090612e8d742178b0580d2dc940c837851ad723096f87af6663e"
+checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
 
 [[package]]
 name = "futures-executor"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e28d1d997f585e54aebc3f97d39e72338912123a67330d723fdbb564d646c9f"
+checksum = "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432"
 dependencies = [
  "futures-core",
  "futures-task",
@@ -2430,38 +2249,38 @@ dependencies = [
 
 [[package]]
 name = "futures-io"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9e5c1b78ca4aae1ac06c48a526a655760685149f0d465d21f37abfe57ce075c6"
+checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
 
 [[package]]
 name = "futures-macro"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "162ee34ebcb7c64a8abebc059ce0fee27c2262618d7b60ed8faf72fef13c3650"
+checksum = "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.117",
+ "syn 3.0.6",
 ]
 
 [[package]]
 name = "futures-sink"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e575fab7d1e0dcb8d0c7bcf9a63ee213816ab51902e6d244a95819acacf1d4f7"
+checksum = "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d"
 
 [[package]]
 name = "futures-task"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f90f7dce0722e95104fcb095585910c0977252f286e354b5e3bd38902cd99988"
+checksum = "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd"
 
 [[package]]
 name = "futures-util"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fa08315bb612088cc391249efdc3bc77536f16c91f6cf495e6fbe85b20a4a81"
+checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
  "futures-channel",
  "futures-core",
@@ -2471,17 +2290,7 @@ dependencies = [
  "futures-task",
  "memchr",
  "pin-project-lite",
- "pin-utils",
  "slab",
-]
-
-[[package]]
-name = "fuzzy-matcher"
-version = "0.3.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54614a3312934d066701a80f20f15fa3b56d67ac7722b39eea5b4c9dd1d66c94"
-dependencies = [
- "thread_local",
 ]
 
 [[package]]
@@ -2799,13 +2608,14 @@ dependencies = [
 
 [[package]]
 name = "hyper"
-version = "1.6.0"
+version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc2b571658e38e0c01b1fdca3bbbe93c00d3d71693ff2770043f8c29bc7d6f80"
+checksum = "229c6ff5584df4c6becbfe00567128bac768c8cd32ebc8a8366bd81ed072e8f3"
 dependencies = [
+ "atomic-waker",
  "bytes",
  "futures-channel",
- "futures-util",
+ "futures-core",
  "h2",
  "http",
  "http-body",
@@ -3096,20 +2906,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "inquire"
-version = "0.9.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6654738b8024300cf062d04a1c13c10c8e2cea598ec1c47dc9b6641159429756"
-dependencies = [
- "bitflags",
- "crossterm 0.29.0",
- "dyn-clone",
- "fuzzy-matcher",
- "unicode-segmentation",
- "unicode-width 0.2.0",
-]
-
-[[package]]
 name = "instability"
 version = "0.3.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3147,7 +2943,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20fd6de4ccfcc187e38bc21cfa543cb5a302cb86a8b114eb7f0bf0dc9f8ac00f"
 dependencies = [
  "io-lifetimes 3.0.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3304,80 +3100,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "jsonrpsee"
-version = "0.24.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37b26c20e2178756451cfeb0661fb74c47dd5988cb7e3939de7e9241fd604d42"
-dependencies = [
- "jsonrpsee-core",
- "jsonrpsee-server",
- "jsonrpsee-types",
- "tokio",
-]
-
-[[package]]
-name = "jsonrpsee-core"
-version = "0.24.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "456196007ca3a14db478346f58c7238028d55ee15c1df15115596e411ff27925"
-dependencies = [
- "async-trait",
- "bytes",
- "futures-util",
- "http",
- "http-body",
- "http-body-util",
- "jsonrpsee-types",
- "parking_lot",
- "rand 0.8.5",
- "rustc-hash",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "jsonrpsee-server"
-version = "0.24.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "55e363146da18e50ad2b51a0a7925fc423137a0b1371af8235b1c231a0647328"
-dependencies = [
- "futures-util",
- "http",
- "http-body",
- "http-body-util",
- "hyper",
- "hyper-util",
- "jsonrpsee-core",
- "jsonrpsee-types",
- "pin-project",
- "route-recognizer",
- "serde",
- "serde_json",
- "soketto",
- "thiserror 1.0.69",
- "tokio",
- "tokio-stream",
- "tokio-util",
- "tower 0.4.13",
- "tracing",
-]
-
-[[package]]
-name = "jsonrpsee-types"
-version = "0.24.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08a8e70baf945b6b5752fc8eb38c918a48f1234daf11355e07106d963f860089"
-dependencies = [
- "http",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
-]
-
-[[package]]
 name = "kes-summed-ed25519"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3462,19 +3184,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23fb14cb19457329c82206317a5663005a4d404783dc74f4252769b0d5f42856"
 
 [[package]]
-name = "litrs"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11d3d7f243d5c5a8b9bb5d6dd2b1602c0cb0b9db1621bafc7ed66e35ff9fe092"
-
-[[package]]
 name = "live-book"
 version = "0.0.1"
 dependencies = [
  "anyhow",
  "memmap2",
- "pallas-addresses 1.4.0",
- "pallas-crypto 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-crypto 1.5.1",
 ]
 
 [[package]]
@@ -3544,7 +3260,7 @@ name = "market-ledger"
 version = "0.0.1"
 dependencies = [
  "anyhow",
- "axum 0.8.4",
+ "axum",
  "cardano-assets",
  "chain-events",
  "chain-events-cardano",
@@ -3554,20 +3270,20 @@ dependencies = [
  "mitos-chain-walk",
  "mitos-community-events",
  "mitos-marketplace-decode",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
  "pallas-hardano",
- "pallas-network 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-network 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "reqwest 0.12.22",
  "rusqlite",
  "serde",
  "serde_json",
  "tokio",
  "toml 0.8.20",
- "tower-http 0.6.11",
+ "tower-http",
  "tracing",
  "tracing-subscriber",
 ]
@@ -3745,6 +3461,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "miniz_oxide"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
+
+[[package]]
 name = "mio"
 version = "1.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3787,7 +3513,7 @@ dependencies = [
  "serde",
  "serde_json",
  "slog",
- "strum 0.27.1",
+ "strum 0.27.2",
  "tar",
  "thiserror 2.0.21",
  "tokio",
@@ -3831,7 +3557,7 @@ dependencies = [
  "serde_with 3.16.0",
  "sha2",
  "slog",
- "strum 0.27.1",
+ "strum 0.27.2",
  "thiserror 2.0.21",
  "tokio",
  "typetag",
@@ -3846,7 +3572,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "clap",
- "crossterm 0.28.1",
+ "crossterm",
  "dotenvy",
  "hex",
  "mithril-snapshot",
@@ -3883,8 +3609,8 @@ dependencies = [
  "clap",
  "crc32fast",
  "hex",
- "pallas-crypto 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-crypto 1.5.1",
+ "pallas-traverse 1.5.1",
  "reqwest 0.12.22",
 ]
 
@@ -3911,7 +3637,7 @@ name = "mitos"
 version = "0.0.1"
 dependencies = [
  "anyhow",
- "axum 0.8.4",
+ "axum",
  "clap",
  "config 0.14.1",
  "dolos",
@@ -3973,11 +3699,11 @@ dependencies = [
  "chain-decode",
  "clap",
  "hex",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
  "pallas-hardano",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "serde",
  "serde_json",
  "tracing",
@@ -3992,9 +3718,9 @@ dependencies = [
  "mitos-launchpad-decode",
  "mitos-registry",
  "mitos-vesting-decode",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-primitives 1.5.1",
 ]
 
 [[package]]
@@ -4044,7 +3770,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "async-trait",
- "axum 0.8.4",
+ "axum",
  "cardano-assets",
  "ciborium",
  "config 0.14.1",
@@ -4062,7 +3788,7 @@ dependencies = [
  "mitos-platform",
  "mitos-protocol",
  "pallas",
- "pallas-addresses 1.4.0",
+ "pallas-addresses 1.5.1",
  "pallas-hardano",
  "redb 2.6.3",
  "serde",
@@ -4093,10 +3819,10 @@ dependencies = [
  "live-book",
  "mitos-fold",
  "pallas",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "serde",
  "serde_bytes",
  "serde_json",
@@ -4110,8 +3836,8 @@ name = "mitos-dex-decode"
 version = "0.0.1"
 dependencies = [
  "hex",
- "pallas-codec 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-primitives 1.5.1",
 ]
 
 [[package]]
@@ -4125,8 +3851,8 @@ dependencies = [
  "anyhow",
  "chain-decode",
  "mitos-fold",
- "pallas-codec 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-traverse 1.5.1",
 ]
 
 [[package]]
@@ -4142,8 +3868,8 @@ dependencies = [
  "mitos-community-events",
  "mitos-fold",
  "mitos-fold-walk",
- "pallas-addresses 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-traverse 1.5.1",
 ]
 
 [[package]]
@@ -4160,8 +3886,8 @@ name = "mitos-launchpad-decode"
 version = "0.0.1"
 dependencies = [
  "hex",
- "pallas-codec 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-primitives 1.5.1",
 ]
 
 [[package]]
@@ -4180,10 +3906,10 @@ dependencies = [
  "cardano-assets",
  "hex",
  "mitos-community-events",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
 ]
 
 [[package]]
@@ -4200,7 +3926,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "async-trait",
- "axum 0.8.4",
+ "axum",
  "cardano-assets",
  "ciborium",
  "dolos-core",
@@ -4210,9 +3936,9 @@ dependencies = [
  "mitos-lifecycle",
  "mitos-protocol",
  "pallas",
- "pallas-addresses 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "redb 2.6.3",
  "reflink-copy",
  "reqwest 0.12.22",
@@ -4284,8 +4010,8 @@ dependencies = [
  "mitos-data-plane",
  "mitos-platform",
  "pallas",
- "pallas-addresses 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-primitives 1.5.1",
  "serde",
  "serde_json",
  "tokio",
@@ -4321,8 +4047,8 @@ name = "mitos-vesting-decode"
 version = "0.0.1"
 dependencies = [
  "hex",
- "pallas-codec 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-primitives 1.5.1",
 ]
 
 [[package]]
@@ -4382,7 +4108,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "async-trait",
- "axum 0.8.4",
+ "axum",
  "cardano-assets",
  "dolos-core",
  "hex",
@@ -4596,9 +4322,9 @@ checksum = "d05e27ee213611ffe7d6348b942e8f942b37114c00cc03cec254295a4a17852e"
 
 [[package]]
 name = "opentelemetry"
-version = "0.30.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aaf416e4cb72756655126f7dd7bb0af49c674f4c1b9903e80c009e0c37e552e6"
+checksum = "b0142c63252a9e054e68a4c61a5778f7b14f576274d593f8ce883d191a099682"
 dependencies = [
  "futures-core",
  "futures-sink",
@@ -4610,61 +4336,62 @@ dependencies = [
 
 [[package]]
 name = "opentelemetry-http"
-version = "0.30.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50f6639e842a97dbea8886e3439710ae463120091e2e064518ba8e716e6ac36d"
+checksum = "5683015d09e2df236ef005b17f6f196f0d5f6313c4fa43a7b6a53b52776e4331"
 dependencies = [
  "async-trait",
  "bytes",
  "http",
  "opentelemetry",
- "reqwest 0.12.22",
+ "reqwest 0.13.5",
 ]
 
 [[package]]
 name = "opentelemetry-otlp"
-version = "0.30.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dbee664a43e07615731afc539ca60c6d9f1a9425e25ca09c57bc36c87c55852b"
+checksum = "9966929966d17620d7c316c643ba62631826e10021409357772d5eea84f62c35"
 dependencies = [
  "http",
  "opentelemetry",
  "opentelemetry-http",
  "opentelemetry-proto",
  "opentelemetry_sdk",
- "prost",
- "reqwest 0.12.22",
+ "prost 0.14.6",
+ "reqwest 0.13.5",
  "thiserror 2.0.21",
  "tokio",
- "tonic 0.13.1",
- "tracing",
+ "tonic 0.14.9",
+ "tonic-types",
 ]
 
 [[package]]
 name = "opentelemetry-proto"
-version = "0.30.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e046fd7660710fe5a05e8748e70d9058dc15c94ba914e7c4faa7c728f0e8ddc"
+checksum = "56d658ba1faf63f7b9c492cfbe6e0ec365440a16132d3270c1065f7b33f1b638"
 dependencies = [
  "opentelemetry",
  "opentelemetry_sdk",
- "prost",
- "tonic 0.13.1",
+ "prost 0.14.6",
+ "tonic 0.14.9",
+ "tonic-prost",
 ]
 
 [[package]]
 name = "opentelemetry_sdk"
-version = "0.30.0"
+version = "0.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11f644aa9e5e31d11896e024305d7e3c98a88884d9f8919dbf37a9991bc47a4b"
+checksum = "9b59f80e1ac4d5ff7a2db8fb6c80badb7f0f3f858211fba08dd9aaec750894f9"
 dependencies = [
  "futures-channel",
  "futures-executor",
  "futures-util",
  "opentelemetry",
  "percent-encoding",
+ "portable-atomic",
  "rand 0.9.1",
- "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
@@ -4678,17 +4405,17 @@ checksum = "1036865bb9422d3300cf723f657c2851d0e9ab12567854b1f4eba3d77decf564"
 
 [[package]]
 name = "pallas"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
  "pallas-configs",
- "pallas-crypto 1.4.0",
+ "pallas-crypto 1.5.1",
  "pallas-hardano",
- "pallas-network 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-network 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "pallas-txbuilder",
  "pallas-utxorpc",
  "pallas-validate",
@@ -4712,16 +4439,16 @@ dependencies = [
 
 [[package]]
 name = "pallas-addresses"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "base58",
  "bech32 0.11.1",
  "crc",
  "cryptoxide",
  "hex",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
  "thiserror 2.0.21",
 ]
 
@@ -4739,8 +4466,8 @@ dependencies = [
 
 [[package]]
 name = "pallas-codec"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "hex",
  "minicbor 0.26.4",
@@ -4750,14 +4477,14 @@ dependencies = [
 
 [[package]]
 name = "pallas-configs"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "base64 0.22.1",
  "num-rational",
- "pallas-addresses 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
  "serde",
  "serde_json",
  "serde_with 3.16.0",
@@ -4780,12 +4507,13 @@ dependencies = [
 
 [[package]]
 name = "pallas-crypto"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "cryptoxide",
+ "ed25519-dalek",
  "hex",
- "pallas-codec 1.4.0",
+ "pallas-codec 1.5.1",
  "rand_core 0.10.1",
  "serde",
  "thiserror 2.0.21",
@@ -4793,16 +4521,16 @@ dependencies = [
 
 [[package]]
 name = "pallas-hardano"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "binary-layout",
  "hex",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-network 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-network 1.5.1",
+ "pallas-traverse 1.5.1",
  "serde",
  "serde_json",
  "serde_with 3.16.0",
@@ -4831,14 +4559,14 @@ dependencies = [
 
 [[package]]
 name = "pallas-network"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "byteorder",
  "hex",
  "itertools 0.14.0",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
  "rand 0.10.4",
  "socket2 0.6.4",
  "thiserror 2.0.21",
@@ -4864,12 +4592,12 @@ dependencies = [
 
 [[package]]
 name = "pallas-primitives"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "hex",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
  "serde",
  "serde_json",
 ]
@@ -4893,15 +4621,15 @@ dependencies = [
 
 [[package]]
 name = "pallas-traverse"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "hex",
  "itertools 0.14.0",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
  "paste",
  "serde",
  "thiserror 2.0.21",
@@ -4909,15 +4637,15 @@ dependencies = [
 
 [[package]]
 name = "pallas-txbuilder"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "hex",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4925,32 +4653,32 @@ dependencies = [
 
 [[package]]
 name = "pallas-utxorpc"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "pallas-validate",
- "prost-types",
- "utxorpc-spec 0.19.0",
+ "prost-types 0.13.5",
+ "utxorpc-spec",
 ]
 
 [[package]]
 name = "pallas-validate"
-version = "1.4.0"
-source = "git+https://github.com/defrag-au/pallas?rev=0b8f97991f9d8c28ae60a7720872b8189d1cd265#0b8f97991f9d8c28ae60a7720872b8189d1cd265"
+version = "1.5.1"
+source = "git+https://github.com/defrag-au/pallas?rev=6f833b8d39cadd0a8ef6de0ad21aadc58306786a#6f833b8d39cadd0a8ef6de0ad21aadc58306786a"
 dependencies = [
  "amaru-uplc",
  "chrono",
  "hex",
  "itertools 0.14.0",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "serde",
  "thiserror 2.0.21",
  "tracing",
@@ -5028,8 +4756,8 @@ checksum = "6eea3058763d6e656105d1403cb04e0a41b7bbac6362d413e7c33be0c32279c9"
 dependencies = [
  "heck",
  "itertools 0.13.0",
- "prost",
- "prost-types",
+ "prost 0.13.5",
+ "prost-types 0.13.5",
 ]
 
 [[package]]
@@ -5042,7 +4770,7 @@ dependencies = [
  "chrono",
  "pbjson",
  "pbjson-build",
- "prost",
+ "prost 0.13.5",
  "prost-build",
  "serde",
 ]
@@ -5088,12 +4816,6 @@ name = "pin-project-lite"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b3cff922bd51709b605d9ead9aa71031d81447142d828eb4a6eba76fe619f9b"
-
-[[package]]
-name = "pin-utils"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b870d8c151b6f2fb93e84a13146138f05d02ed11c7e7c54f8826aaaf7c9f184"
 
 [[package]]
 name = "pipeline-types"
@@ -5159,10 +4881,10 @@ dependencies = [
  "hex",
  "live-book",
  "memmap2",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "serde",
  "serde_json",
  "tempfile",
@@ -5180,7 +4902,7 @@ dependencies = [
  "collection-catalogue",
  "flate2",
  "hex",
- "pallas-crypto 1.4.0",
+ "pallas-crypto 1.5.1",
  "policy-index",
  "serde",
  "serde_json",
@@ -5252,11 +4974,11 @@ dependencies = [
  "mitos-chain-walk",
  "mitos-koios",
  "mitos-registry",
- "pallas-addresses 1.4.0",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "postcard",
  "reqwest 0.12.22",
  "rusqlite",
@@ -5274,7 +4996,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2796faa41db3ec313a31f7624d9286acf277b52de526150b7e69f3debf891ee5"
 dependencies = [
  "bytes",
- "prost-derive",
+ "prost-derive 0.13.5",
+]
+
+[[package]]
+name = "prost"
+version = "0.14.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ef0b569d1d907ab3a28596aee62cf1f61dacb0529a4bedcd8e7460e2d5228b4"
+dependencies = [
+ "bytes",
+ "prost-derive 0.14.6",
 ]
 
 [[package]]
@@ -5284,14 +5016,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be769465445e8c1474e9c5dac2018218498557af32d9ed057325ec9a41ae81bf"
 dependencies = [
  "heck",
- "itertools 0.13.0",
+ "itertools 0.14.0",
  "log",
  "multimap",
  "once_cell",
  "petgraph",
  "prettyplease",
- "prost",
- "prost-types",
+ "prost 0.13.5",
+ "prost-types 0.13.5",
  "regex",
  "syn 2.0.117",
  "tempfile",
@@ -5304,7 +5036,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a56d757972c98b346a9b766e3f02746cde6dd1cd1d1d563472929fdd74bec4d"
 dependencies = [
  "anyhow",
- "itertools 0.13.0",
+ "itertools 0.14.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.117",
+]
+
+[[package]]
+name = "prost-derive"
+version = "0.14.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ad9c5423459fa2f729b8d9235fab810aa29628b171467744fc86d21460ad70d"
+dependencies = [
+ "anyhow",
+ "itertools 0.15.0",
  "proc-macro2",
  "quote",
  "syn 2.0.117",
@@ -5316,7 +5061,16 @@ version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "52c2c1bf36ddb1a1c396b3601a3cec27c2462e45f07c386894ec3ccf5332bd16"
 dependencies = [
- "prost",
+ "prost 0.13.5",
+]
+
+[[package]]
+name = "prost-types"
+version = "0.14.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f29a7c4c7a84cef41a53d338a2d10d4f1b043ea5c3dde26db22ee2c9c1b1c75b"
+dependencies = [
+ "prost 0.14.6",
 ]
 
 [[package]]
@@ -5429,7 +5183,7 @@ dependencies = [
  "once_cell",
  "socket2 0.5.9",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5544,7 +5298,7 @@ dependencies = [
  "bitflags",
  "cassowary",
  "compact_str",
- "crossterm 0.28.1",
+ "crossterm",
  "indoc",
  "instability",
  "itertools 0.13.0",
@@ -5770,7 +5524,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "tower 0.5.2",
- "tower-http 0.6.11",
+ "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
@@ -5788,6 +5542,7 @@ checksum = "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029"
 dependencies = [
  "base64 0.23.1",
  "bytes",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "h2",
@@ -5810,7 +5565,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "tower 0.5.2",
- "tower-http 0.6.11",
+ "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
@@ -5842,12 +5597,6 @@ dependencies = [
  "bytemuck",
  "byteorder",
 ]
-
-[[package]]
-name = "route-recognizer"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "afab94fb28594581f62d981211a9a4d53cc8130bbcbbb89a0440d9b8e81a7746"
 
 [[package]]
 name = "rsqlite-vfs"
@@ -5904,7 +5653,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5917,7 +5666,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5959,15 +5708,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustls-pemfile"
-version = "2.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dce314e5fee3f39953d46bb63bb8a46d40c2f8fb7cc5a3b6cab2bde9721d6e50"
-dependencies = [
- "rustls-pki-types",
-]
-
-[[package]]
 name = "rustls-pki-types"
 version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5995,7 +5735,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6193,15 +5933,15 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.145"
+version = "1.0.154"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "402a6f66d8c709116cf22f558eab210f5a50187f702eb4d7e5ef38d9a7f1c79c"
+checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
 dependencies = [
  "itoa",
  "memchr",
- "ryu",
  "serde",
  "serde_core",
+ "zmij",
 ]
 
 [[package]]
@@ -6349,9 +6089,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.10.8"
+version = "0.10.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "793db75ad2bcafc3ffa7c68b215fee268f537982cd901d132f89c6343f3a3dc8"
+checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.2.17",
@@ -6413,6 +6153,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "simd-adler32"
+version = "0.3.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
 name = "simd_cesu8"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6451,8 +6197,8 @@ dependencies = [
  "clap",
  "hex",
  "mitos-chain-walk",
- "pallas-crypto 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-crypto 1.5.1",
+ "pallas-traverse 1.5.1",
  "serde",
  "serde_json",
  "tracing",
@@ -6492,22 +6238,6 @@ checksum = "52d1cfed4120b4d927bf7c0f86d2087a4a7d6027c906d9f9d525a80573b9be51"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "soketto"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e859df029d160cb88608f5d7df7fb4753fd20fdfb4de5644f3d8b8440841721"
-dependencies = [
- "base64 0.22.1",
- "bytes",
- "futures",
- "http",
- "httparse",
- "log",
- "rand 0.8.5",
- "sha1",
 ]
 
 [[package]]
@@ -6561,7 +6291,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "psm",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -6587,9 +6317,9 @@ dependencies = [
 
 [[package]]
 name = "strum"
-version = "0.27.1"
+version = "0.27.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f64def088c51c9510a8579e3c5d67c65349dcf755e5479ad3d010aa6454e2c32"
+checksum = "af23d6f6c1a224baef9d3f61e287d2761385a5b88fdab4eb4c6f11aeb54c4bcf"
 dependencies = [
  "strum_macros 0.27.1",
 ]
@@ -6743,7 +6473,7 @@ dependencies = [
  "getrandom 0.4.2",
  "once_cell",
  "rustix 1.1.4",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6906,7 +6636,7 @@ name = "token-ledger"
 version = "0.0.1"
 dependencies = [
  "anyhow",
- "axum 0.8.4",
+ "axum",
  "cardano-assets",
  "cf-publish",
  "chain-events",
@@ -6926,9 +6656,9 @@ dependencies = [
  "mitos-registry",
  "mitos-vesting-decode",
  "object_store",
- "pallas-addresses 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "policy-archive",
  "policy-index",
  "postcard",
@@ -6942,7 +6672,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "toml 0.8.20",
- "tower-http 0.6.11",
+ "tower-http",
  "tracing",
  "tracing-subscriber",
  "tx-index",
@@ -7034,7 +6764,6 @@ checksum = "6b9590b93e6fcc1739458317cccd391ad3955e2bde8913edf6f95f9e65a8f034"
 dependencies = [
  "bytes",
  "futures-core",
- "futures-io",
  "futures-sink",
  "futures-util",
  "hashbrown 0.14.5",
@@ -7121,9 +6850,28 @@ version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "877c5b330756d856ffcc4553ab34a5684481ade925ecc54bcd1bf02b1d0d4d52"
 dependencies = [
- "async-stream",
  "async-trait",
- "axum 0.7.9",
+ "base64 0.22.1",
+ "bytes",
+ "http",
+ "http-body",
+ "http-body-util",
+ "percent-encoding",
+ "pin-project",
+ "prost 0.13.5",
+ "tokio-stream",
+ "tower-layer",
+ "tower-service",
+ "tracing",
+]
+
+[[package]]
+name = "tonic"
+version = "0.14.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e2cdfc673aabd30fe8fee92e65837b644c37c5d47f0f97ae6d5e0f1237d15e1b"
+dependencies = [
+ "async-trait",
  "base64 0.22.1",
  "bytes",
  "h2",
@@ -7135,39 +6883,10 @@ dependencies = [
  "hyper-util",
  "percent-encoding",
  "pin-project",
- "prost",
- "rustls-native-certs",
- "rustls-pemfile",
- "socket2 0.5.9",
- "tokio",
- "tokio-rustls",
- "tokio-stream",
- "tower 0.4.13",
- "tower-layer",
- "tower-service",
- "tracing",
-]
-
-[[package]]
-name = "tonic"
-version = "0.13.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e581ba15a835f4d9ea06c55ab1bd4dce26fc53752c69a04aac00703bfb49ba9"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "bytes",
- "http",
- "http-body",
- "http-body-util",
- "hyper",
- "hyper-timeout",
- "hyper-util",
- "percent-encoding",
- "pin-project",
- "prost",
+ "sync_wrapper",
  "tokio",
  "tokio-stream",
+ "tokio-util",
  "tower 0.5.2",
  "tower-layer",
  "tower-service",
@@ -7175,36 +6894,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "tonic-reflection"
-version = "0.12.3"
+name = "tonic-prost"
+version = "0.14.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "878d81f52e7fcfd80026b7fdb6a9b578b3c3653ba987f87f0dce4b64043cba27"
+checksum = "eba464054e2226f182a34489b8b079bf4c6e3e7ab5fd7fc30e024f24aa92a484"
 dependencies = [
- "prost",
- "prost-types",
- "tokio",
- "tokio-stream",
- "tonic 0.12.3",
+ "bytes",
+ "prost 0.14.6",
+ "tonic 0.14.9",
 ]
 
 [[package]]
-name = "tonic-web"
-version = "0.12.3"
+name = "tonic-types"
+version = "0.14.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5299dd20801ad736dccb4a5ea0da7376e59cd98f213bf1c3d478cf53f4834b58"
+checksum = "ccbb6c31deb8e99dcdf87df19c5289b7838a600da74a8224baa671e52fe7c5ad"
 dependencies = [
- "base64 0.22.1",
- "bytes",
- "http",
- "http-body",
- "http-body-util",
- "pin-project",
- "tokio-stream",
- "tonic 0.12.3",
- "tower-http 0.5.2",
- "tower-layer",
- "tower-service",
- "tracing",
+ "prost 0.14.6",
+ "prost-types 0.14.6",
+ "tonic 0.14.9",
 ]
 
 [[package]]
@@ -7215,13 +6923,8 @@ checksum = "b8fa9be0de6cf49e536ce1851f987bd21a43b771b09473c3549a6c853db37c1c"
 dependencies = [
  "futures-core",
  "futures-util",
- "indexmap 1.9.3",
  "pin-project",
  "pin-project-lite",
- "rand 0.8.5",
- "slab",
- "tokio",
- "tokio-util",
  "tower-layer",
  "tower-service",
  "tracing",
@@ -7244,22 +6947,6 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
-]
-
-[[package]]
-name = "tower-http"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e9cd434a998747dd2c4276bc96ee2e0c7a2eadf3cae88e52be55a05fa9053f5"
-dependencies = [
- "bitflags",
- "bytes",
- "http",
- "http-body",
- "http-body-util",
- "pin-project-lite",
- "tower-layer",
- "tower-service",
 ]
 
 [[package]]
@@ -7299,9 +6986,9 @@ checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
 
 [[package]]
 name = "tracing"
-version = "0.1.41"
+version = "0.1.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "784e0ac535deb450455cbfa28a6f0df145ea1bb7ae51b821cf5e7927fdcfbdd0"
+checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
 dependencies = [
  "log",
  "pin-project-lite",
@@ -7311,9 +6998,9 @@ dependencies = [
 
 [[package]]
 name = "tracing-attributes"
-version = "0.1.28"
+version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "395ae124c09f9e6918a2310af6038fba074bcf474ac352496d5910dd59a2226d"
+checksum = "7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7322,9 +7009,9 @@ dependencies = [
 
 [[package]]
 name = "tracing-core"
-version = "0.1.33"
+version = "0.1.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e672c95779cf947c5311f83787af4fa8fffd12fb27e4993211a84bdfd9610f9c"
+checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
 dependencies = [
  "once_cell",
  "valuable",
@@ -7343,14 +7030,12 @@ dependencies = [
 
 [[package]]
 name = "tracing-opentelemetry"
-version = "0.31.0"
+version = "0.33.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ddcf5959f39507d0d04d6413119c04f33b623f4f951ebcbdddddfad2d0623a9c"
+checksum = "adbc64cba7137545b8044cb1fe9814f7aacf3c6b5f9b45be8bb5db538befdb26"
 dependencies = [
  "js-sys",
- "once_cell",
  "opentelemetry",
- "opentelemetry_sdk",
  "smallvec",
  "tracing",
  "tracing-core",
@@ -7371,9 +7056,9 @@ dependencies = [
 
 [[package]]
 name = "tracing-subscriber"
-version = "0.3.20"
+version = "0.3.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2054a14f5307d601f88daf0553e1cbf472acc4f2c51afab632431cdcd72124d5"
+checksum = "cb7f578e5945fb242538965c2d0b04418d38ec25c79d160cd279bf0731c8d319"
 dependencies = [
  "matchers",
  "nu-ansi-term",
@@ -7439,10 +7124,10 @@ dependencies = [
  "anyhow",
  "hex",
  "memmap2",
- "pallas-codec 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-codec 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "serde",
  "serde_json",
  "tracing",
@@ -7453,7 +7138,7 @@ name = "tx-index-cli"
 version = "0.0.1"
 dependencies = [
  "anyhow",
- "axum 0.8.4",
+ "axum",
  "clap",
  "hex",
  "policy-index",
@@ -7461,56 +7146,10 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
- "tower-http 0.6.11",
+ "tower-http",
  "tracing",
  "tracing-subscriber",
  "tx-index",
-]
-
-[[package]]
-name = "tx3-cardano"
-version = "0.21.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85887868dcd17f73a22da5743a1cefd1964f2d1770e1c353eff0a9a8c7c1c639"
-dependencies = [
- "hex",
- "pallas",
- "serde",
- "thiserror 2.0.21",
- "trait-variant",
- "tx3-tir",
- "utxorpc",
-]
-
-[[package]]
-name = "tx3-resolver"
-version = "0.21.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "222d1d0c56d7f88c8acb6e9cd0552cc08f92fb90fbb3d3b39b3892f77fc51a2e"
-dependencies = [
- "approx",
- "base64 0.22.1",
- "bech32 0.11.1",
- "hex",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tracing",
- "trait-variant",
- "tx3-tir",
- "uuid",
-]
-
-[[package]]
-name = "tx3-tir"
-version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "152e332c5ab744e8f17d54dfa4b6e3e177d5055141a1f37625303d4613277a72"
-dependencies = [
- "ciborium",
- "hex",
- "serde",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -7662,35 +7301,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 
 [[package]]
-name = "utxorpc"
-version = "0.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bea8f520897c0d0b8048413a2ad72044cc5cbc00c98219a750f048be616f3d7f"
-dependencies = [
- "bytes",
- "thiserror 1.0.69",
- "tokio",
- "tonic 0.12.3",
- "utxorpc-spec 0.15.0",
-]
-
-[[package]]
-name = "utxorpc-spec"
-version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9c73cb3e15766a14cbc99fbd6dbbee04496fc9c64b47b088ae1d7698d43e357"
-dependencies = [
- "bytes",
- "futures-core",
- "pbjson",
- "pbjson-types",
- "prost",
- "prost-types",
- "serde",
- "tonic 0.12.3",
-]
-
-[[package]]
 name = "utxorpc-spec"
 version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7700,19 +7310,19 @@ dependencies = [
  "futures-core",
  "pbjson",
  "pbjson-types",
- "prost",
- "prost-types",
+ "prost 0.13.5",
+ "prost-types 0.13.5",
  "serde",
  "tonic 0.12.3",
 ]
 
 [[package]]
 name = "uuid"
-version = "1.16.0"
+version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "458f7a779bf54acc9f347480ac654f68407d3aab21269a6e3c9f922acd9e2da9"
+checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
- "getrandom 0.3.2",
+ "getrandom 0.4.2",
  "js-sys",
  "wasm-bindgen",
 ]
@@ -7794,7 +7404,7 @@ version = "0.0.1"
 dependencies = [
  "aho-corasick",
  "anyhow",
- "axum 0.8.4",
+ "axum",
  "chain-sieve",
  "clap",
  "hex",
@@ -7802,16 +7412,16 @@ dependencies = [
  "memchr",
  "mitos-chain-walk",
  "mitos-dex-decode",
- "pallas-addresses 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-network 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-network 1.5.1",
+ "pallas-traverse 1.5.1",
  "rusqlite",
  "serde",
  "serde_json",
  "tokio",
  "tokio-stream",
- "tower-http 0.6.11",
+ "tower-http",
  "tracing",
  "tracing-subscriber",
  "tx-index",
@@ -7825,10 +7435,10 @@ dependencies = [
  "clap",
  "hex",
  "mitos-chain-walk",
- "pallas-addresses 1.4.0",
- "pallas-crypto 1.4.0",
- "pallas-primitives 1.4.0",
- "pallas-traverse 1.4.0",
+ "pallas-addresses 1.5.1",
+ "pallas-crypto 1.5.1",
+ "pallas-primitives 1.5.1",
+ "pallas-traverse 1.5.1",
  "rusqlite",
  "tracing",
  "tracing-subscriber",
@@ -7836,9 +7446,9 @@ dependencies = [
 
 [[package]]
 name = "want"
-version = "0.3.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfa7760aed19e106de2c7c0b581b509f2f25d3dacaf737cb82ac61bc6d760b0e"
+checksum = "ec4cdd0dd910afe868b7ef477227d8d538b46b3075031afee8a9f2acb0a2ed0b"
 dependencies = [
  "try-lock",
 ]
@@ -8499,7 +8109,7 @@ version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf221c93e13a30d793f7645a0e7762c55d169dbb0a49671918a2319d289b10bb"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -8774,7 +8384,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f3fd376f71958b862e7afb20cfe5a22830e1963462f3a17f49d82a6c1d1f42d"
 dependencies = [
  "bitflags",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -9122,6 +8732,18 @@ dependencies = [
  "quote",
  "syn 2.0.117",
 ]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac"
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zstd"
