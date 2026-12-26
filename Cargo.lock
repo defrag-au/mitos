@@ -179,7 +179,7 @@ checksum = "7c02d123df017efcdfbd739ef81735b36c5ba83ec3c59c80a9d7ecc718f92e50"
 [[package]]
 name = "asset-metadata-index"
 version = "0.1.0"
-source = "git+https://github.com/defrag-au/shared-crates?rev=f481c13a3fdd156d11f1aee15724747cf1643193#f481c13a3fdd156d11f1aee15724747cf1643193"
+source = "git+https://github.com/defrag-au/shared-crates?rev=86bfe3cb0a8cc9bcd0a14de5289e501b903e0526#86bfe3cb0a8cc9bcd0a14de5289e501b903e0526"
 
 [[package]]
 name = "async-compression"
@@ -608,7 +608,7 @@ dependencies = [
 [[package]]
 name = "cardano-assets"
 version = "0.1.0"
-source = "git+https://github.com/defrag-au/shared-crates?rev=f481c13a3fdd156d11f1aee15724747cf1643193#f481c13a3fdd156d11f1aee15724747cf1643193"
+source = "git+https://github.com/defrag-au/shared-crates?rev=86bfe3cb0a8cc9bcd0a14de5289e501b903e0526#86bfe3cb0a8cc9bcd0a14de5289e501b903e0526"
 dependencies = [
  "bech32 0.11.1",
  "blake2 0.10.6",
@@ -696,7 +696,7 @@ dependencies = [
 [[package]]
 name = "chain-events"
 version = "0.1.0"
-source = "git+https://github.com/defrag-au/shared-crates?rev=f481c13a3fdd156d11f1aee15724747cf1643193#f481c13a3fdd156d11f1aee15724747cf1643193"
+source = "git+https://github.com/defrag-au/shared-crates?rev=86bfe3cb0a8cc9bcd0a14de5289e501b903e0526#86bfe3cb0a8cc9bcd0a14de5289e501b903e0526"
 dependencies = [
  "chains",
  "serde",
@@ -716,7 +716,7 @@ dependencies = [
 [[package]]
 name = "chain-ledger"
 version = "0.1.0"
-source = "git+https://github.com/defrag-au/shared-crates?rev=f481c13a3fdd156d11f1aee15724747cf1643193#f481c13a3fdd156d11f1aee15724747cf1643193"
+source = "git+https://github.com/defrag-au/shared-crates?rev=86bfe3cb0a8cc9bcd0a14de5289e501b903e0526#86bfe3cb0a8cc9bcd0a14de5289e501b903e0526"
 dependencies = [
  "serde",
 ]
@@ -735,7 +735,7 @@ dependencies = [
 [[package]]
 name = "chains"
 version = "0.1.0"
-source = "git+https://github.com/defrag-au/shared-crates?rev=f481c13a3fdd156d11f1aee15724747cf1643193#f481c13a3fdd156d11f1aee15724747cf1643193"
+source = "git+https://github.com/defrag-au/shared-crates?rev=86bfe3cb0a8cc9bcd0a14de5289e501b903e0526#86bfe3cb0a8cc9bcd0a14de5289e501b903e0526"
 dependencies = [
  "serde",
 ]
@@ -4820,7 +4820,7 @@ checksum = "3b3cff922bd51709b605d9ead9aa71031d81447142d828eb4a6eba76fe619f9b"
 [[package]]
 name = "pipeline-types"
 version = "0.1.0"
-source = "git+https://github.com/defrag-au/shared-crates?rev=f481c13a3fdd156d11f1aee15724747cf1643193#f481c13a3fdd156d11f1aee15724747cf1643193"
+source = "git+https://github.com/defrag-au/shared-crates?rev=86bfe3cb0a8cc9bcd0a14de5289e501b903e0526#86bfe3cb0a8cc9bcd0a14de5289e501b903e0526"
 dependencies = [
  "cardano-assets",
  "hex",
@@ -7155,7 +7155,7 @@ dependencies = [
 [[package]]
 name = "tx_insights"
 version = "0.1.0"
-source = "git+https://github.com/defrag-au/shared-crates?rev=f481c13a3fdd156d11f1aee15724747cf1643193#f481c13a3fdd156d11f1aee15724747cf1643193"
+source = "git+https://github.com/defrag-au/shared-crates?rev=86bfe3cb0a8cc9bcd0a14de5289e501b903e0526#86bfe3cb0a8cc9bcd0a14de5289e501b903e0526"
 dependencies = [
  "cardano-assets",
  "serde",
@@ -7642,7 +7642,7 @@ dependencies = [
 [[package]]
 name = "wasm_safe_serde"
 version = "0.1.0"
-source = "git+https://github.com/defrag-au/shared-crates?rev=f481c13a3fdd156d11f1aee15724747cf1643193#f481c13a3fdd156d11f1aee15724747cf1643193"
+source = "git+https://github.com/defrag-au/shared-crates?rev=86bfe3cb0a8cc9bcd0a14de5289e501b903e0526#86bfe3cb0a8cc9bcd0a14de5289e501b903e0526"
 dependencies = [
  "serde",
  "serde_json",
