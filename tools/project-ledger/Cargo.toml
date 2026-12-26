@@ -33,7 +33,7 @@ pallas-primitives = { workspace = true }
 pallas-addresses = { workspace = true }
 pallas-codec = { workspace = true }
 # blake2b-backed `Hash<N>` used for outrefs + policy/script hashes.
-pallas-crypto = "1.1.1"
+pallas-crypto = { workspace = true }
 
 # The write store (walk-time only; the artifact is Parquet via `export`).
 rusqlite = { workspace = true }

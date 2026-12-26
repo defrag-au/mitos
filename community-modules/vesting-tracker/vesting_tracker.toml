@@ -23,7 +23,7 @@ mitos-module-kit = { path = "../../crates/mitos-module-kit" }
 # Shield / CrowdLock lock-datum decode (shared with
 # `holder-distribution`'s vesting decomposition).
 mitos-vesting-decode = { path = "../../crates/mitos-vesting-decode" }
-pallas-addresses = "1.0.0-alpha.6"
+pallas-addresses = "1.5.1"
 # minicbor decoder for TX metadata 674 lookup (the lock datum
 # itself decodes in `mitos-vesting-decode`).
-pallas-codec = "1.0.0-alpha.6"
+pallas-codec = "1.5.1"

@@ -48,7 +48,7 @@ mitos-community-events = { path = "../../crates/mitos-community-events" }
 # single source of truth also used by the cnft.dev-workers firehose); it pulls
 # pallas-primitives / pallas-codec transitively.
 mitos-marketplace-decode = { path = "../../crates/mitos-marketplace-decode" }
-pallas-codec = "1.0.0-alpha.6"
+pallas-codec = "1.5.1"
 # blake2b for hash-matching candidate datum bytes recovered from
 # jpg.store's labels-50+ aux-data convention.
-pallas-crypto = "1.0.0-alpha.6"
+pallas-crypto = "1.5.1"
