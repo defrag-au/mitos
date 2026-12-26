@@ -149,8 +149,9 @@ or write it ourselves" is not a set of options.
   only after that invocation fails, and say which one you tried. `git show` and `git blame` have
   no `at-recall` verb yet — say so rather than widening the habit silently. Use `--no-pager` for
   any git read that remains.
-- Branching for work is fine when it helps. Creating a branch rewrites nothing I have to
-  unpick.
+- Ask me to create or switch branches too. If the work needs a branch, for example because the
+  checkout is on `main`, stop, give me the command and a suggested name, and continue once I
+  confirm.
 - If you change the index by accident, undo exactly that and say so.
 - Also: no `[skip ci]`, `--no-verify` or bypassing hooks without asking · no amend or
   force-push · do not commit artefacts `.gitignore` excludes, even when they are up to date ·
@@ -480,6 +481,30 @@ nix develop -c cargo tree --target wasm32-unknown-unknown -p <crate>
   native build, so a wasm consumer inherits capabilities it cannot use; a feature that pulls in a
   system library fails at link time, not at the crate that introduced it. Check the transitive
   tree, not the direct dependency.
+
+
+## Link another repository's data from a doc; do not copy it
+<!-- rule: rules/org/defrag/link-dont-copy-across-repos -->
+
+A doc describing data that another repository owns, or a page generated from it, → **link to it,
+do not copy it in.** Keep only what the doc itself owns.
+
+- **Link the source and its readable form.** The source is the file on GitHub
+  (`https://github.com/defrag-au/<repo>/blob/main/<path>`). The readable form is the generated or
+  published page, usually a `docs.augmint.bot` book page. Put the sibling-checkout path beside a
+  published link, as `docs-and-strategy/books/<book>/<page>.md`, for readers working offline or
+  behind Cloudflare Access.
+- **Keep the content the doc owns.** That is writers' readings, decisions and their history, and
+  rationale. A table that mixes owned columns with copied ones becomes a table of the owned
+  columns, keyed by the stable identifier (a name or code), with the copied columns replaced by
+  the link.
+- **Say how the pin relates.** If the repository consumes the data by git rev, say so: the
+  published page can run ahead of what this repository builds until the pin moves.
+- **No copied counts.** "The lexicon stands at 2,298 roots" is stale by the next data edit. Link
+  to where the current number is generated.
+
+Before writing a cross-repo doc path, find which repository owns the file now. After a crate
+moves, sweep the old path with `at-peek` across every doc that referenced it.
 
 
 ## Never drive a terminal UI with tmux — use tui-shot or the crate's harness

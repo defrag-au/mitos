@@ -112,7 +112,7 @@ fn convert(index: usize, o: &MultiEraOutput<'_>) -> ResolvedOutput {
         assets,
         datum_hash,
         inline_datum,
-        has_script_ref: o.script_ref().is_some(),
+        has_script_ref: o.multi_era_script_ref().is_some(),
         cbor: hex::encode(o.encode()),
     }
 }

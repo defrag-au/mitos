@@ -280,6 +280,9 @@ fn facts(block: &MultiEraBlock<'_>, domain: &[u8], prev_slot: Option<u64>) -> Op
             x.header_body.block_body_size,
         ),
         MultiEraHeader::Byron(_) | MultiEraHeader::EpochBoundary(_) => return None,
+        // pallas marks the header enum non-exhaustive; an era this backtest
+        // does not model has no leader-schedule facts to compare.
+        _ => return None,
     };
 
     let mut pool = [0u8; 28];

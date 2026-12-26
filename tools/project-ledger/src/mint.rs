@@ -10,7 +10,7 @@
 //!   as one string or a list of ≤64-char chunks to be joined; `rate` as text.
 
 use pallas_primitives::alonzo::{Metadatum, NativeScript};
-use pallas_traverse::{MultiEraTx, OriginalHash};
+use pallas_traverse::MultiEraTx;
 
 /// The policy's native script, decoded.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -25,9 +25,10 @@ pub struct PolicyScript {
 
 /// Find the native script for `policy` among the tx's witnesses and decode it.
 pub fn policy_script(tx: &MultiEraTx<'_>, policy: &[u8; 28]) -> Option<PolicyScript> {
-    tx.native_scripts()
+    tx.multi_era_native_scripts()
         .iter()
-        .find(|s| s.original_hash().as_ref() == policy)
+        .find(|s| s.hash().as_ref() == policy)
+        .and_then(|s| s.as_alonzo_compatible())
         .map(|s| {
             let mut out = PolicyScript::default();
             collect(s, &mut out);
