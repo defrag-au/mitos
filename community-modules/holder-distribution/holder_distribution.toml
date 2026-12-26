@@ -26,5 +26,5 @@ mitos-dex-decode = { path = "../../crates/mitos-dex-decode" }
 # CrowdLock platform payment-cred, for the vesting
 # decomposition step.
 mitos-vesting-decode = { path = "../../crates/mitos-vesting-decode" }
-pallas-addresses = "1.0.0-alpha.6"
-pallas-primitives = "1.0.0-alpha.6"
+pallas-addresses = "1.5.1"
+pallas-primitives = "1.5.1"

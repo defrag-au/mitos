@@ -193,38 +193,27 @@ dolos-minibf = { git = "https://github.com/txpipe/dolos", tag = "v1.6.4" }
 
 # Cardano types + parsing. ONE pallas across mitos + the embedded dolos — they
 # share types at the follower boundary, so the lockfile must unify a single
-# version. dolos v1.2.0 asks for `pallas = "1.0.0"` (a caret range), so 1.1.1
-# unifies and dolos compiles against it unchanged. `unstable` mirrors dolos's
-# own feature set (dolos uses ["hardano", "phase2", "unstable"]); kept for
-# parity, harmless otherwise.
+# version. `unstable` mirrors dolos's own feature set; kept for parity, harmless
+# otherwise.
 #
-# BUMPED 1.0.0 → 1.1.1 (2026-08-16) so shared-crates can be consumed from the
-# sibling tree via the [patch] block below: shared-crates moved to pallas 1.1.1,
-# and the `pallas` umbrella pins every sub-crate `=<its own version>`, so a
-# 1.0.0 umbrella here made `pallas-codec ^1.1.1` unresolvable.
+# 1.5.1 is a real minimum, not a preference: `tx-index` and `project-ledger` call
+# API that 1.4.0 lacks. The `[patch.crates-io]` fork below is 1.5.1 whatever is
+# written here, so a lower number still builds in this repository — and then breaks
+# a consumer, who gets neither the patch nor this lockfile. Move the two together.
 #
-# The bump is close to a no-op by construction: pallas 1.1.1's sources are
-# BYTE-IDENTICAL to 1.0.0 for every crate this tree uses (addresses, codec,
-# crypto, hardano, primitives, traverse). The sole difference in the whole
-# family is `pallas-network`'s `localmsgsubmission` mini-protocol — which
-# nothing here references, and whose public API is unchanged.
-#
-# NOTE: this does NOT add a "van Rossem" block era. pallas-traverse's era probe
-# (`probe::block_era`) tops out at Conway (tag 7) in EVERY released version
-# incl. 1.1.0 / `main` — there is no era-8 variant in the `Era` enum anywhere.
-# So van Rossem / protocol v11 is an intra-Conway protocol bump, not a new
+# NOTE: van Rossem / protocol v11 is an intra-Conway protocol bump, not a new
 # ledger era; a `MultiEraBlock decode: Unknown CBOR structure` on a follower
 # block means the probe went `Inconclusive` (the bytes aren't a complete block
 # wrapper, e.g. a divergent / reseed-only WAL tip), NOT an unknown era — chase
 # the chain/state, not the pallas version.
-pallas = { version = "1.4.0", features = ["unstable"] }
-pallas-addresses = "1.4.0"
-pallas-codec = "1.4.0"
-pallas-primitives = "1.4.0"
-pallas-traverse = { version = "1.4.0", features = ["unstable"] }
-pallas-hardano = "1.4.0"
-pallas-crypto = "1.4.0"
-pallas-network = "1.4.0"
+pallas = { version = "1.5.1", features = ["unstable"] }
+pallas-addresses = "1.5.1"
+pallas-codec = "1.5.1"
+pallas-primitives = "1.5.1"
+pallas-traverse = { version = "1.5.1", features = ["unstable"] }
+pallas-hardano = "1.5.1"
+pallas-crypto = "1.5.1"
+pallas-network = "1.5.1"
 
 # shared-crates
 cardano-assets = { git = "https://github.com/defrag-au/shared-crates", rev = "86bfe3cb0a8cc9bcd0a14de5289e501b903e0526", features = ["cip14", "cip25"] }

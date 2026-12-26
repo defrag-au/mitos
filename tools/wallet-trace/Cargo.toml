@@ -27,7 +27,7 @@ pallas-addresses = { workspace = true }
 # Certificate + StakeCredential shapes, for the `stake_event` table.
 pallas-primitives = { workspace = true }
 # blake2b-224 over a vkey — which IS the payment key hash.
-pallas-crypto = "1.1.1"
+pallas-crypto = { workspace = true }
 
 # The index. Query-time only for `trace`, so it runs on a laptop.
 rusqlite = { workspace = true }
